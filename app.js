@@ -308,7 +308,7 @@ window.App={
   onChange:f=>listeners.push(f),
   toast:m=>toast(m,null),
   canSync:()=>true,
-  syncPanel:()=>{panel('סנכרון עם Google Drive','<div id="syncBox"></div>','');DriveSync.renderSettings($('#syncBox'))}
+  syncPanel:()=>{panel('סנכרון והגדרות','<h3 style="margin-top:0">Google Drive</h3><div id="syncBox"></div><h3>הצעות מאנשי הקשר</h3><div id="ctBox"></div>','');DriveSync.renderSettings($('#syncBox'));Contacts.renderSettings($('#ctBox'))}
 };
 leads=loadLocal();render();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));

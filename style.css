@@ -110,3 +110,9 @@ h3{font-size:15px;margin:16px 0 4px}
 .status{cursor:pointer;font:inherit;font-size:13px}
 .syncrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 .hint{color:var(--mute);font-size:14px;margin:0 0 6px}
+
+label.f{position:relative}
+.sugg{position:absolute;top:100%;inset-inline:0;z-index:8;margin-top:4px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 24px rgba(0,0,0,.25);overflow:hidden}
+.sg{display:flex;justify-content:space-between;gap:10px;align-items:center;width:100%;min-height:48px;padding:6px 14px;border:0;border-bottom:1px solid var(--line);background:none;text-align:right;cursor:pointer;color:var(--ink);font-size:16px}
+.sg:last-child{border-bottom:0}
+.sg span{color:var(--mute);font-size:14px}
