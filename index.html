@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>מעקב רכזי תרבות</title>
+<meta name="theme-color" content="#0f766e">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div>
+      <h1>מעקב רכזי תרבות</h1>
+      <div class="sub">מי פנינו אליו, מה השלב, ומתי חוזרים אליו.</div>
+    </div>
+    <button class="status" id="status" type="button">☁ שמירה במכשיר בלבד</button>
+  </header>
+
+  <div class="today" id="today" role="button" tabindex="0"></div>
+  <div class="pipewrap"><div class="pipe" id="pipe"></div></div>
+
+  <div class="tools" id="tools">
+    <input type="search" id="q" placeholder="חיפוש לפי שם, מקום או עיר" aria-label="חיפוש">
+  </div>
+
+  <div class="list" id="list"></div>
+  <div class="foot"><button class="btn" id="syncBtn">סנכרון Google Drive</button><button class="btn" id="imp">ייבוא רשימה</button><button class="btn" id="exp">ייצוא</button><button class="btn" id="shopen">ניהול מופעים</button></div>
+</div>
+<button class="fab" id="add" aria-label="ליד חדש">+ ליד חדש</button>
+<button class="up" id="up" aria-label="חזרה למעלה">↑</button>
+<div class="toast" id="toast" role="status"><span id="toastTx"></span><button id="toastUndo">ביטול</button></div>
+
+<div class="ov" id="ov"><div class="dlg" id="dlg" role="dialog" aria-modal="true"></div></div>
+
+
+<p class="sub" style="text-align:center;margin:0 0 90px"><a href="privacy.html">פרטיות</a></p>
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script src="drive.js"></script>
+</body>
+</html>
