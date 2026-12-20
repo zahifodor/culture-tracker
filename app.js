@@ -95,7 +95,7 @@ function renderTasks(){
   if(!leads.length){box.innerHTML='';return}
   const late=all.filter(x=>x.k.due&&x.k.due<t).length,todayN=all.filter(x=>x.k.due===t).length;
   let h=`<div class="tkh"><b>משימות פתוחות · ${all.length}</b>${late?`<span class="chip late">${late} באיחור</span>`:''}${todayN?`<span class="chip due">${todayN} להיום</span>`:''}</div>`;
-  if(!all.length){h+='<div class="tkempty">אין משימות פתוחות. אפשר להוסיף בכרטיס ליד, או לכתוב בהערות שורה שמתחילה במקף ורווח, למשל: - לשלוח וידאו</div>'}
+  if(!all.length){h+='<div class="tkempty">אין משימות פתוחות. אפשר להוסיף בכרטיס ליד, או לכתוב בהערות שורה שמתחילה במקף, למשל: - לשלוח וידאו</div>'}
   else{
     const list=tasksAll?all:all.slice(0,5);
     h+=list.map(({l,k})=>`<div class="tk"><input type="checkbox" class="tcb" data-l="${l.id}" data-t="${k.id}" aria-label="סימון כבוצע"><div class="tx" data-openlead="${l.id}"><div class="tt">${esc(k.text)}</div><div class="tm">${esc(l.name||'ללא שם')}${k.show?' · '+esc(k.show):''} ${dueChip(k.due,t)}</div></div></div>`).join('');
@@ -261,7 +261,7 @@ function editor(l,isNew,keep){
 function readForm(l){
   const g=i=>$('#'+i).value.trim();
   Object.assign(l,{name:g('f-name'),role:g('f-role'),org:g('f-org'),city:g('f-city'),type:$('#f-type').value,stage:$('#f-stage').value,phone:g('f-phone'),email:g('f-email'),next:$('#f-next').value,notes:g('f-notes')});
-  {const keep=[];l.notes.split('\n').forEach(x=>{const m=x.match(/^\s*(?:(?:\[\s*\]|☐)\s*|[-–—•*]\s+)(.+)$/);if(m){(l.tasks=l.tasks||[]).push(newTask(m[1].trim()))}else keep.push(x)});l.notes=keep.join('\n').trim()}
+  {const keep=[];l.notes.split('\n').forEach(x=>{const m=x.match(/^\s*(?:(?:\[\s*\]|☐)\s*|[-–—•]\s*(?=[^\d\s-]))(.+)$/);if(m){(l.tasks=l.tasks||[]).push(newTask(m[1].trim()))}else keep.push(x)});l.notes=keep.join('\n').trim()}
   const o={};
   document.querySelectorAll('#shBox .sh').forEach(el=>{
     if(!el.querySelector('.s-on').checked)return;
