@@ -75,6 +75,50 @@ function visible(){
   });
 }
 
+const clone=o=>JSON.parse(JSON.stringify(o));
+const newTask=(text,show,due)=>({id:'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),text,show:show||'',due:due||'',done:false,created:Date.now()});
+function dueChip(d,t){
+  if(!d)return '';
+  const cls=d<t?'late':d===t?'due':'';
+  return `<span class="chip ${cls}">${d<t?'באיחור · ':d===t?'היום · ':''}${fmt(d)}</span>`;
+}
+function openTasks(){
+  const out=[];
+  leads.forEach(l=>{if(l.stage==='lost')return;(l.tasks||[]).forEach(k=>{if(!k.done)out.push({l,k})})});
+  const key=x=>x.k.due||'9999-99';
+  out.sort((a,b)=>key(a)<key(b)?-1:key(a)>key(b)?1:(a.k.created||0)-(b.k.created||0));
+  return out;
+}
+let tasksAll=false;
+function renderTasks(){
+  const box=$('#tasks'),t=today(),all=openTasks();
+  if(!leads.length){box.innerHTML='';return}
+  const late=all.filter(x=>x.k.due&&x.k.due<t).length,todayN=all.filter(x=>x.k.due===t).length;
+  let h=`<div class="tkh"><b>משימות פתוחות · ${all.length}</b>${late?`<span class="chip late">${late} באיחור</span>`:''}${todayN?`<span class="chip due">${todayN} להיום</span>`:''}</div>`;
+  if(!all.length){h+='<div class="tkempty">אין משימות פתוחות. אפשר להוסיף בכרטיס ליד, או לכתוב בהערות שורה שמתחילה ב-[]</div>'}
+  else{
+    const list=tasksAll?all:all.slice(0,5);
+    h+=list.map(({l,k})=>`<div class="tk"><input type="checkbox" class="tcb" data-l="${l.id}" data-t="${k.id}" aria-label="סימון כבוצע"><div class="tx" data-openlead="${l.id}"><div class="tt">${esc(k.text)}</div><div class="tm">${esc(l.name||'ללא שם')}${k.show?' · '+esc(k.show):''} ${dueChip(k.due,t)}</div></div></div>`).join('');
+    if(all.length>5)h+=`<button type="button" class="btn sm tkmore" id="tkMore">${tasksAll?'הצג פחות':'הצג את כל '+all.length}</button>`;
+  }
+  box.innerHTML=h;
+}
+function toggleTask(lid,tid,done){
+  const l=leads.find(x=>x.id===lid);if(!l)return;
+  const prev=clone(l),k=(l.tasks||[]).find(x=>x.id===tid);if(!k)return;
+  k.done=done;k.doneAt=done?Date.now():0;
+  addLog(l,(done?'משימה הושלמה: ':'משימה נפתחה מחדש: ')+k.text);
+  persist(l);
+  if(done)toast('המשימה סומנה כבוצעה',()=>persist(prev));
+}
+function tasksEditHtml(l){
+  const t=today(),opts=[...new Set([...shows,...Object.keys(shOf(l))])];
+  const list=(l.tasks||[]).map(k=>`<div class="etk"><label><input type="checkbox" class="etc" data-t="${k.id}"${k.done?' checked':''}> <span class="${k.done?'dn':''}">${esc(k.text)}${k.show?' · '+esc(k.show):''}</span></label>${k.due&&!k.done?dueChip(k.due,t):''}<button type="button" class="btn sm danger" data-deltask="${k.id}" aria-label="מחיקה">✕</button></div>`).join('');
+  return `<h3 style="margin:6px 0">משימות</h3><div id="tkBox">${list||'<div class="sub">אין משימות</div>'}</div>
+  <div class="addtk"><input id="tkText" class="login" placeholder="משימה חדשה, למשל: לשלוח וידאו של הכל זהב">
+  <div class="addtk2"><select id="tkShow" class="login"><option value="">כל המופעים</option>${opts.map(n=>`<option>${esc(n)}</option>`).join('')}</select><input id="tkDue" type="date" class="login"><button type="button" class="btn pri" id="tkAdd">הוסף</button></div></div>`;
+}
+
 function render(){
   const t=today();
   $('#pipe').innerHTML=STAGES.map(s=>{
@@ -85,6 +129,7 @@ function render(){
   if(!dueN)dueOnly=false;
   const tb=$('#today');tb.classList.toggle('on',dueN>0);
   tb.textContent=dueN?(dueOnly?'מוצגים רק לידים שמחכים למעקב · הצג הכול':`${dueN} ${dueN===1?'ליד מחכה':'לידים מחכים'} למעקב היום · הצג`):'';
+  renderTasks();
   const rows=visible();
   if(!leads.length){
     $('#list').innerHTML=`<div class="empty"><b>עדיין אין לידים</b>הוסף רכז ראשון עם הכפתור למטה, או הדבק רשימה שלמה דרך "ייבוא רשימה".</div>`;
@@ -100,8 +145,10 @@ function render(){
     const meta=[l.org,l.city,l.type].filter(Boolean).map(esc).join(' · ');
     const ents=Object.entries(shOf(l)).filter(([n])=>!only||n===only);
     const ints=ents.map(([n,o])=>{const x=shLine(n,o);const pts=x.parts.length?x.parts.map(p=>'<span class="pt">'+esc(p)+'</span>').join(' '):'<span class="dim">ללא עדכון</span>';return `<div class="shl">${only?'':'<b>'+esc(n)+'</b> '}${pts}</div>`}).join('');
+    const ot=(l.tasks||[]).filter(k=>!k.done&&(!only||!k.show||k.show===only));
+    const rt=ot.slice(0,3).map(k=>`<label class="rtk"><input type="checkbox" class="tcb" data-l="${l.id}" data-t="${k.id}"><span>${esc(k.text)}</span>${dueChip(k.due,t)}</label>`).join('')+(ot.length>3?`<div class="meta">ועוד ${ot.length-3} משימות</div>`:'');
     return `<div class="row" data-id="${l.id}" style="--c:${stageOf(l.stage).c}">
-      <div><div class="nm">${esc(l.name||'ללא שם')}</div><div class="meta">${meta}</div>${l.phone?'<div class="meta"><bdi style="white-space:nowrap">'+esc(l.phone)+'</bdi></div>':''}<div class="act" style="margin-top:6px">${chip}</div>${ints}</div>
+      <div><div class="nm">${esc(l.name||'ללא שם')}</div><div class="meta">${meta}</div>${l.phone?'<div class="meta"><bdi style="white-space:nowrap">'+esc(l.phone)+'</bdi></div>':''}<div class="act" style="margin-top:6px">${chip}</div>${ints}${rt?'<div class="rtks">'+rt+'</div>':''}</div>
       <div class="act">
         <select class="sel" data-stage="${l.id}" aria-label="שלב">${STAGES.map(s=>`<option value="${s.k}"${s.k===l.stage?' selected':''}>${esc(s.n)}</option>`).join('')}</select>
         <button class="btn sm" data-done="${l.id}">פניתי היום</button>
@@ -196,7 +243,8 @@ function editor(l,isNew,keep){
     <label class="f">תאריך מעקב הבא<input id="f-next" type="date" value="${esc(l.next)}"></label>
     <div class="full"><h3 style="margin:6px 0">מופעים ושיחות</h3><div id="shBox">${showsHtml(l)}</div>
       <div class="addsh"><input id="newShow" class="login" placeholder="מופע חדש, למשל: ערב שירי נעמי שמר"><button class="btn" id="addShow" type="button">הוסף מופע</button></div></div>
-    <label class="f full">הערות<textarea id="f-notes" rows="3">${esc(l.notes)}</textarea></label>
+    <label class="f full">הערות <small>(שורה שמתחילה ב-[] הופכת למשימה)</small><textarea id="f-notes" rows="3">${esc(l.notes)}</textarea></label>
+    <div class="full">${tasksEditHtml(l)}</div>
   </div>
   ${isNew?'':`<h3>יומן</h3>
   <div style="display:flex;gap:6px"><input id="f-log" class="login" style="flex:1" placeholder="מה קרה? למשל: דיברנו, ביקשה קליפים"><button class="btn" id="logAdd">הוסף</button></div>
@@ -208,11 +256,12 @@ function editor(l,isNew,keep){
     ${isNew?'':'<button class="btn danger" id="del">מחיקה</button>'}
   </div>`);
   $('#dlg').dataset.tpl=JSON.stringify(tpl.map(p=>p.x));
-  if(keep)$('#dlg').scrollTop=st;else setTimeout(()=>$('#f-name')?.focus(),30);
+  if(keep)$('#dlg').scrollTop=st;else if(isNew)setTimeout(()=>$('#f-name')?.focus(),30);
 }
 function readForm(l){
   const g=i=>$('#'+i).value.trim();
   Object.assign(l,{name:g('f-name'),role:g('f-role'),org:g('f-org'),city:g('f-city'),type:$('#f-type').value,stage:$('#f-stage').value,phone:g('f-phone'),email:g('f-email'),next:$('#f-next').value,notes:g('f-notes')});
+  {const keep=[];l.notes.split('\n').forEach(x=>{const m=x.match(/^\s*(?:\[\s*\]|☐)\s*(.+)$/);if(m){(l.tasks=l.tasks||[]).push(newTask(m[1].trim()))}else keep.push(x)});l.notes=keep.join('\n').trim()}
   const o={};
   document.querySelectorAll('#shBox .sh').forEach(el=>{
     if(!el.querySelector('.s-on').checked)return;
@@ -249,8 +298,8 @@ function panel(title,body,btns){
 }
 function csvCell(v){v=String(v??'');return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function exportCsv(){
-  const head=['שם','תפקיד','גוף','עיר','סוג','שלב','טלפון','אימייל','מעקב הבא','מופעים','הערות'];
-  const rows=leads.map(l=>[l.name,l.role,l.org,l.city,l.type,stageOf(l.stage).n,l.phone,l.email,l.next,Object.entries(shOf(l)).map(([n,o])=>{const x=shLine(n,o);return n+(x.parts.length?' ('+x.parts.join(', ')+')':'')}).join(' | '),l.notes].map(csvCell).join(','));
+  const head=['שם','תפקיד','גוף','עיר','סוג','שלב','טלפון','אימייל','מעקב הבא','מופעים','משימות פתוחות','הערות'];
+  const rows=leads.map(l=>[l.name,l.role,l.org,l.city,l.type,stageOf(l.stage).n,l.phone,l.email,l.next,Object.entries(shOf(l)).map(([n,o])=>{const x=shLine(n,o);return n+(x.parts.length?' ('+x.parts.join(', ')+')':'')}).join(' | '),(l.tasks||[]).filter(k=>!k.done).map(k=>k.text+(k.show?' ['+k.show+']':'')+(k.due?' ('+k.due+')':'')).join(' | '),l.notes].map(csvCell).join(','));
   return [head.join(','),...rows].join('\n');
 }
 function copyText(txt,btn){
@@ -309,6 +358,16 @@ document.addEventListener('click',e=>{
     if(c)el.querySelector('.sum').textContent=sumText(domSh(el));
     t.textContent=c?'פתיחה ▾':'צמצום ▴';return;
   }
+  if(t.id==='tkMore'){tasksAll=!tasksAll;renderTasks();return}
+  if(t.closest('[data-openlead]')){const l=leads.find(x=>x.id===t.closest('[data-openlead]').dataset.openlead);if(l)editor(l,false);return}
+  if(t.id==='tkAdd'){
+    const tx=$('#tkText').value.trim();if(!tx){$('#tkText').focus();return}
+    readForm(editing.l);
+    (editing.l.tasks=editing.l.tasks||[]).push(newTask(tx,$('#tkShow').value,$('#tkDue').value));
+    editor(editing.l,editing.isNew,true);return;
+  }
+  if(t.dataset.deltask){readForm(editing.l);editing.l.tasks=(editing.l.tasks||[]).filter(k=>k.id!==t.dataset.deltask);editor(editing.l,editing.isNew,true);return}
+  if(t.closest('.rtk'))return;
   if(t.closest('#seg button')){view=t.closest('#seg button').dataset.v;try{localStorage.setItem('crm.view',view)}catch{}render();return}
   if(t.closest('#status')||t.id==='syncBtn'){App.syncPanel();return}
   if(t.id==='addShowP'){addShowName($('#newShowP').value);showsPanel();return}
@@ -332,6 +391,9 @@ document.addEventListener('click',e=>{
   if(row){const l=leads.find(x=>x.id===row.dataset.id);if(l)editor(l,false)}
 });
 document.addEventListener('change',e=>{
+  const c=e.target.classList;
+  if(c&&c.contains('tcb')){toggleTask(e.target.dataset.l,e.target.dataset.t,e.target.checked);return}
+  if(c&&c.contains('etc')){const k=(editing.l.tasks||[]).find(x=>x.id===e.target.dataset.t);if(k){k.done=e.target.checked;k.doneAt=k.done?Date.now():0;e.target.nextElementSibling.classList.toggle('dn',k.done)}return}
   if(e.target.classList?.contains('s-on')){const sh=e.target.closest('.sh');sh.querySelector('.shb').hidden=!e.target.checked;
     const tg=sh.querySelector('.tog');tg.hidden=!e.target.checked;sh.classList.remove('collapsed');tg.textContent='צמצום ▴';return}
   const id=e.target.dataset?.stage;

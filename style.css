@@ -130,3 +130,25 @@ label.f{position:relative}
 h2.sec{position:sticky;top:var(--th,62px);z-index:4;display:flex;justify-content:space-between;align-items:center;margin:10px -16px 0;padding:8px 16px;background:var(--bg);font-size:17px;border-bottom:2px solid var(--accent)}
 h2.sec i{font-style:normal;font-size:13px;background:var(--accent);color:var(--accent-ink);border-radius:99px;padding:1px 10px;font-weight:700}
 .list h2.sec:first-child{margin-top:0}
+
+.tasks{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.tasks:empty{display:none}
+.tkh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:6px;font-size:16px}
+.tkempty{color:var(--mute);font-size:14px}
+.tk{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}
+.tk .tx{flex:1;cursor:pointer;min-width:0}
+.tk .tt{font-weight:600;overflow-wrap:anywhere}
+.tk .tm{color:var(--mute);font-size:13.5px;margin-top:2px}
+.tcb,.etc{width:26px;height:26px;flex:none;accent-color:var(--accent);margin:2px 0 0}
+.tkmore{margin-top:6px}
+.rtks{margin-top:6px;border-top:1px dashed var(--line);padding-top:4px}
+.rtk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:15px;cursor:pointer}
+.rtk span:first-of-type{flex:1;overflow-wrap:anywhere}
+.etk{display:flex;gap:8px;align-items:center;justify-content:space-between;min-height:46px;border-bottom:1px solid var(--line)}
+.etk label{display:flex;gap:10px;align-items:center;flex:1;cursor:pointer}
+.etk .dn{text-decoration:line-through;color:var(--mute)}
+.addtk{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.addtk2{display:flex;gap:8px}
+.addtk2 select{flex:1;min-width:0}
+.addtk2 input{width:150px}
+label.f small{color:var(--mute);font-size:12px}
