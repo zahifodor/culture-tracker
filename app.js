@@ -248,7 +248,7 @@ function editor(l,isNew,keep){
   </div>
   ${isNew?'':`<h3>יומן</h3>
   <div style="display:flex;gap:6px"><input id="f-log" class="login" style="flex:1" placeholder="מה קרה? למשל: דיברנו, ביקשה קליפים"><button class="btn" id="logAdd">הוסף</button></div>
-  <ul class="log" id="logUl">${(l.log||[]).map(e=>`<li><time>${new Date(e.t).toLocaleDateString('he-IL')}</time>${esc(e.text)}</li>`).join('')||'<li style="color:var(--mute)">אין רישומים עדיין</li>'}</ul>
+  <ul class="log" id="logUl">${(l.log||[]).map((e,i)=>`<li><time>${new Date(e.t).toLocaleDateString('he-IL')}</time>${esc(e.text)}<button type="button" class="lgx" data-dellog="${i}" aria-label="מחיקת רישום">✕</button></li>`).join('')||'<li style="color:var(--mute)">אין רישומים עדיין</li>'}</ul>
   <h3>תבניות הודעה</h3>
   ${tpl.map((p,i)=>`<div><b style="font-size:13px">${esc(p.t)}</b><div class="tpl">${esc(p.x)}</div><button class="btn sm" data-copy="${i}">העתק</button></div>`).join('')}`}
   <div class="bar">
@@ -333,7 +333,7 @@ document.addEventListener('click',e=>{
   if(t.closest('#today')){dueOnly=!dueOnly;filterStage=null;render();return}
   if(t.id==='cancel'||t.id==='ov'){closeOv();return}
   if(t.id==='save'){
-    const cur=editing.l;const prevS=JSON.parse(JSON.stringify(shOf(cur)));const wasStage=(leads.find(x=>x.id===cur.id)||{}).stage;
+    const cur=editing.l;const prevS=JSON.parse(JSON.stringify(shOf(cur)));const prevL=leads.find(x=>x.id===cur.id)||{};const wasStage=prevL.stage;const prevT=Object.fromEntries((prevL.tasks||[]).map(k=>[k.id,!!k.done]));
     readForm(cur);
     if(wasStage&&wasStage!==cur.stage)addLog(cur,'שלב שונה ל: '+stageOf(cur.stage).n);
     Object.entries(cur.shows).forEach(([n,o])=>{
@@ -342,8 +342,13 @@ document.addEventListener('click',e=>{
       if(o.sent!==p.sent&&o.sent!=='none')addLog(cur,n+': נשלח '+SENT[o.sent]);
       if(o.price!==p.price&&o.price!=='')addLog(cur,n+': נדון מחיר '+money(o.price));
     });
+    (cur.tasks||[]).forEach(k=>{
+      if(k.id in prevT&&prevT[k.id]!==!!k.done)addLog(cur,(k.done?'משימה הושלמה: ':'משימה נפתחה מחדש: ')+k.text);
+      else if(!(k.id in prevT)&&k.done)addLog(cur,'משימה הושלמה: '+k.text);
+    });
     persist(cur);closeOv();return;
   }
+  if(t.dataset.dellog!==undefined){readForm(editing.l);editing.l.log.splice(+t.dataset.dellog,1);editor(editing.l,editing.isNew,true);return}
   if(t.id==='addShow'){
     const v=$('#newShow').value;readForm(editing.l);
     if(addShowName(v)){editing.l.shows[v.trim()]=blankSh();editing.l.interest=Object.keys(editing.l.shows)}

@@ -152,3 +152,7 @@ h2.sec i{font-style:normal;font-size:13px;background:var(--accent);color:var(--a
 .addtk2 select{flex:1;min-width:0}
 .addtk2 input{width:150px}
 label.f small{color:var(--mute);font-size:12px}
+
+.log li{display:flex;gap:8px;align-items:flex-start}
+.log li time{flex:none}
+.lgx{margin-inline-start:auto;flex:none;border:0;background:none;color:var(--mute);font-size:16px;min-width:36px;min-height:36px;cursor:pointer}
