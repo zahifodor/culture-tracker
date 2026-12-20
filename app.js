@@ -37,6 +37,7 @@ function shLine(n,o){
   return {n,parts};
 }
 let editing=null;
+let view=localStorage.getItem('crm.view')==='show'?'show':'contact';
 let leads=[],filterStage=null,openId=null,dueOnly=false;
 let deleted={};try{deleted=JSON.parse(localStorage.getItem(LSD))||{}}catch{}
 let showsUpdated=+localStorage.getItem(LSU)||0;
@@ -90,21 +91,39 @@ function render(){
     return;
   }
   if(!rows.length){$('#list').innerHTML=`<div class="empty">אין תוצאות לסינון הנוכחי.</div>`;return}
-  $('#list').innerHTML=rows.map(l=>{
+  const rowHtml=(l,only)=>{
     let chip='';
     if(l.next&&!closed(l)){
       const cls=l.next<t?'late':l.next===t?'due':'';
       chip=`<span class="chip ${cls}">${l.next<t?'באיחור · ':l.next===t?'היום · ':'מעקב · '}${fmt(l.next)}</span>`;
     }
     const meta=[l.org,l.city,l.type].filter(Boolean).map(esc).join(' · ');
-    const ints=Object.entries(shOf(l)).map(([n,o])=>{const x=shLine(n,o);return `<div class="shl"><b>${esc(n)}</b>${x.parts.length?' '+x.parts.map(p=>'<span class="pt">'+esc(p)+'</span>').join(' '):' · <span class="dim">ללא עדכון</span>'}</div>`}).join('');
+    const ents=Object.entries(shOf(l)).filter(([n])=>!only||n===only);
+    const ints=ents.map(([n,o])=>{const x=shLine(n,o);const pts=x.parts.length?x.parts.map(p=>'<span class="pt">'+esc(p)+'</span>').join(' '):'<span class="dim">ללא עדכון</span>';return `<div class="shl">${only?'':'<b>'+esc(n)+'</b> '}${pts}</div>`}).join('');
     return `<div class="row" data-id="${l.id}" style="--c:${stageOf(l.stage).c}">
       <div><div class="nm">${esc(l.name||'ללא שם')}</div><div class="meta">${meta}</div>${l.phone?'<div class="meta"><bdi style="white-space:nowrap">'+esc(l.phone)+'</bdi></div>':''}<div class="act" style="margin-top:6px">${chip}</div>${ints}</div>
       <div class="act">
         <select class="sel" data-stage="${l.id}" aria-label="שלב">${STAGES.map(s=>`<option value="${s.k}"${s.k===l.stage?' selected':''}>${esc(s.n)}</option>`).join('')}</select>
         <button class="btn sm" data-done="${l.id}">פניתי היום</button>
       </div></div>`;
-  }).join('');
+  };
+  document.querySelectorAll('#seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
+  if(view==='show'){
+    const names=[...shows];
+    rows.forEach(l=>Object.keys(shOf(l)).forEach(n=>{if(!names.includes(n))names.push(n)}));
+    let out='';
+    names.forEach(n=>{
+      const m=rows.filter(l=>shOf(l)[n]);
+      if(!m.length)return;
+      out+=`<h2 class="sec"><span>${esc(n)}</span><i>${m.length}</i></h2>`+m.map(l=>rowHtml(l,n)).join('');
+    });
+    const none=rows.filter(l=>!Object.keys(shOf(l)).length);
+    if(none.length)out+=`<h2 class="sec"><span>ללא מופע</span><i>${none.length}</i></h2>`+none.map(l=>rowHtml(l,null)).join('');
+    $('#list').innerHTML=out;
+  }else{
+    $('#list').innerHTML=rows.map(l=>rowHtml(l,null)).join('');
+  }
+  document.documentElement.style.setProperty('--th',$('#tools').offsetHeight+'px');
 }
 
 /* ---------- חלונות ---------- */
@@ -290,6 +309,7 @@ document.addEventListener('click',e=>{
     if(c)el.querySelector('.sum').textContent=sumText(domSh(el));
     t.textContent=c?'פתיחה ▾':'צמצום ▴';return;
   }
+  if(t.closest('#seg button')){view=t.closest('#seg button').dataset.v;try{localStorage.setItem('crm.view',view)}catch{}render();return}
   if(t.closest('#status')||t.id==='syncBtn'){App.syncPanel();return}
   if(t.id==='addShowP'){addShowName($('#newShowP').value);showsPanel();return}
   if(t.dataset.rmshow!==undefined){shows.splice(+t.dataset.rmshow,1);saveShows();showsPanel();return}
