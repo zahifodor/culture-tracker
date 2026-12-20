@@ -132,12 +132,22 @@ function templates(l){
   ];
 }
 
+function sumText(o){
+  const p=[];
+  if(o.talked)p.push('שוחחנו');
+  if(o.sent&&o.sent!=='none')p.push('נשלח: '+SENT[o.sent]);
+  const m=money(o.price);if(m)p.push(m);
+  return p.join(' · ')||'ללא עדכון';
+}
+function domSh(el){return {talked:el.querySelector('.s-talk').checked,sent:el.querySelector('.s-sent').value,price:el.querySelector('.s-price').value.trim()}}
 function showsHtml(l){
   const cur=shOf(l);
   const names=[...shows,...Object.keys(cur).filter(n=>!shows.includes(n))];
   return names.map(n=>{
     const o=Object.assign(blankSh(),cur[n]||{}),on=!!cur[n];
-    return `<div class="sh" data-show="${esc(n)}"><label class="shh"><input type="checkbox" class="s-on"${on?' checked':''}> ${esc(n)}</label>
+    const has=on&&(o.talked||o.sent!=='none'||o.price!=='');
+    return `<div class="sh${has?' collapsed':''}" data-show="${esc(n)}"><div class="shhd"><label class="shh"><input type="checkbox" class="s-on"${on?' checked':''}> ${esc(n)}</label><button type="button" class="btn sm tog"${on?'':' hidden'}>${has?'פתיחה ▾':'צמצום ▴'}</button></div>
+    <div class="sum">${esc(sumText(o))}</div>
     <div class="shb"${on?'':' hidden'}>
       <label class="chk2"><input type="checkbox" class="s-talk"${o.talked?' checked':''}> שוחחנו על המופע הזה</label>
       <div class="grid">
@@ -148,7 +158,8 @@ function showsHtml(l){
       </div></div></div>`}).join('');
 }
 const CONTACTS=!!(navigator.contacts&&navigator.contacts.select);
-function editor(l,isNew){
+function editor(l,isNew,keep){
+  const st=keep?$('#dlg').scrollTop:0;
   l=JSON.parse(JSON.stringify(l));editing={l,isNew};
   openId=l.id;
   const tpl=templates(l);
@@ -178,7 +189,7 @@ function editor(l,isNew){
     ${isNew?'':'<button class="btn danger" id="del">מחיקה</button>'}
   </div>`);
   $('#dlg').dataset.tpl=JSON.stringify(tpl.map(p=>p.x));
-  setTimeout(()=>$('#f-name')?.focus(),30);
+  if(keep)$('#dlg').scrollTop=st;else setTimeout(()=>$('#f-name')?.focus(),30);
 }
 function readForm(l){
   const g=i=>$('#'+i).value.trim();
@@ -268,16 +279,24 @@ document.addEventListener('click',e=>{
   if(t.id==='addShow'){
     const v=$('#newShow').value;readForm(editing.l);
     if(addShowName(v)){editing.l.shows[v.trim()]=blankSh();editing.l.interest=Object.keys(editing.l.shows)}
-    editor(editing.l,editing.isNew);return;
+    editor(editing.l,editing.isNew,true);
+    const nm=v.trim();const el=[...document.querySelectorAll('#shBox .sh')].find(x=>x.dataset.show===nm);
+    if(el)el.scrollIntoView({block:'center'});
+    return;
   }
   if(t.id==='shopen'){showsPanel();return}
+  if(t.classList&&t.classList.contains('tog')){
+    const el=t.closest('.sh');const c=el.classList.toggle('collapsed');
+    if(c)el.querySelector('.sum').textContent=sumText(domSh(el));
+    t.textContent=c?'פתיחה ▾':'צמצום ▴';return;
+  }
   if(t.closest('#status')||t.id==='syncBtn'){App.syncPanel();return}
   if(t.id==='addShowP'){addShowName($('#newShowP').value);showsPanel();return}
   if(t.dataset.rmshow!==undefined){shows.splice(+t.dataset.rmshow,1);saveShows();showsPanel();return}
   if(t.id==='del'){if(t.dataset.sure){remove(openId);closeOv()}else{t.dataset.sure=1;t.textContent='לחץ שוב למחיקה סופית'}return}
   if(t.id==='logAdd'){
     const v=$('#f-log').value.trim();if(!v)return;
-    const l=editing.l;readForm(l);addLog(l,v);persist(l);editor(l,false);return;
+    const l=editing.l;readForm(l);addLog(l,v);persist(l);editor(l,false,true);return;
   }
   if(t.dataset.copy!==undefined){copyText(JSON.parse($('#dlg').dataset.tpl)[+t.dataset.copy],t);return}
   if(t.dataset.done){
@@ -293,7 +312,8 @@ document.addEventListener('click',e=>{
   if(row){const l=leads.find(x=>x.id===row.dataset.id);if(l)editor(l,false)}
 });
 document.addEventListener('change',e=>{
-  if(e.target.classList?.contains('s-on')){const b=e.target.closest('.sh').querySelector('.shb');b.hidden=!e.target.checked;return}
+  if(e.target.classList?.contains('s-on')){const sh=e.target.closest('.sh');sh.querySelector('.shb').hidden=!e.target.checked;
+    const tg=sh.querySelector('.tog');tg.hidden=!e.target.checked;sh.classList.remove('collapsed');tg.textContent='צמצום ▴';return}
   const id=e.target.dataset?.stage;
   if(id){const l=leads.find(x=>x.id===id);if(!l)return;l.stage=e.target.value;addLog(l,'שלב שונה ל: '+stageOf(l.stage).n);persist(l)}
 });
