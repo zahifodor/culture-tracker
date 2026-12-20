@@ -147,12 +147,14 @@ function showsHtml(l){
         <label class="f">הערה למחיר<input class="s-pnote" value="${esc(o.pnote)}" placeholder="למשל כולל נגנים / ללא הסעות"></label>
       </div></div></div>`}).join('');
 }
+const CONTACTS=!!(navigator.contacts&&navigator.contacts.select);
 function editor(l,isNew){
   l=JSON.parse(JSON.stringify(l));editing={l,isNew};
   openId=l.id;
   const tpl=templates(l);
   openOv(`<h2>${isNew?'ליד חדש':esc(l.name||'עריכת ליד')}</h2>
   <div class="grid">
+    ${CONTACTS?'<div class="full"><button class="btn" id="pick" type="button">📇 בחירה מאנשי הקשר בטלפון</button></div>':''}
     <label class="f">שם איש הקשר<input id="f-name" value="${esc(l.name)}"></label>
     <label class="f">תפקיד<input id="f-role" value="${esc(l.role)}"></label>
     <label class="f">גוף / מקום<input id="f-org" value="${esc(l.org)}" placeholder="למשל מתנ&quot;ס רמת השרון"></label>
@@ -197,6 +199,21 @@ function showsPanel(){
 }
 function addShowName(n){n=(n||'').trim();if(!n||shows.includes(n))return false;shows.push(n);saveShows();return true}
 
+async function pickContact(many){
+  try{
+    const r=await navigator.contacts.select(['name','tel','email'],{multiple:many});
+    if(!r||!r.length)return;
+    if(many){
+      r.forEach(c=>persist(newLead({name:(c.name&&c.name[0])||'',phone:(c.tel&&c.tel[0])||'',email:(c.email&&c.email[0])||''})));
+      closeOv();toast('נוספו '+r.length+' לידים מאנשי הקשר',null);return;
+    }
+    const c=r[0];
+    if(c.name&&c.name[0])$('#f-name').value=c.name[0];
+    if(c.tel&&c.tel[0])$('#f-phone').value=c.tel[0];
+    if(c.email&&c.email[0])$('#f-email').value=c.email[0];
+  }catch{toast('לא הצלחתי לגשת לאנשי הקשר',null)}
+}
+
 function panel(title,body,btns){
   openOv(`<h2>${title}</h2>${body}<div class="bar"><div>${btns}</div><button class="btn" id="cancel">סגירה</button></div>`);
 }
@@ -217,9 +234,11 @@ document.addEventListener('click',e=>{
   if(t.closest('.stage')){const k=t.closest('.stage').dataset.s;filterStage=filterStage===k?null:k;render();return}
   if(t.id==='add'){editor(newLead(),true);return}
   if(t.id==='imp'){
-    panel('ייבוא רשימה',`<p class="sub">שורה לכל איש קשר. עמודות מופרדות בפסיק או בטאב: שם, גוף, עיר, טלפון, אימייל. רק השם חובה.</p><textarea id="impTa" rows="9" placeholder="דנה כהן, מתנ&quot;ס הוד השרון, הוד השרון, 050-0000000, dana@example.com"></textarea>`,`<button class="btn pri" id="impGo">הוסף לרשימה</button>`);
+    panel('ייבוא רשימה',`<p class="sub">שורה לכל איש קשר. עמודות מופרדות בפסיק או בטאב: שם, גוף, עיר, טלפון, אימייל. רק השם חובה.</p><textarea id="impTa" rows="9" placeholder="דנה כהן, מתנ&quot;ס הוד השרון, הוד השרון, 050-0000000, dana@example.com"></textarea>`,`<button class="btn pri" id="impGo">הוסף לרשימה</button>${CONTACTS?' <button class="btn" id="impPick">בחירה מאנשי הקשר</button>':''}`);
     return;
   }
+  if(t.closest('#pick')){pickContact(false);return}
+  if(t.closest('#impPick')){pickContact(true);return}
   if(t.id==='impGo'){
     const lines=$('#impTa').value.split('\n').map(s=>s.trim()).filter(Boolean);
     lines.forEach(s=>{const p=s.split(/\t|,/).map(x=>x.trim());persist(newLead({name:p[0]||'',org:p[1]||'',city:p[2]||'',phone:p[3]||'',email:p[4]||''}))});
