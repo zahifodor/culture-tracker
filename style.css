@@ -253,3 +253,12 @@ header{align-items:center;margin-bottom:10px}
 .nbi{margin-top:0;border-top:1px solid var(--line)}
 .nbox textarea.pnotes{display:block}
 .nbox .nbi+.btn{margin-top:10px}
+
+.nbt{border-top:1px solid var(--line);padding:6px 12px 2px}
+.tgl{margin:6px 0 10px}
+.tgn{font-weight:700;font-size:16px;color:var(--ink);cursor:pointer;padding:2px 0}
+.tgl .rtk{margin-inline-start:4px}
+.tgs{color:var(--mute);font-size:12px;border:1px solid var(--line);border-radius:99px;padding:0 7px;white-space:nowrap}
+.nbq{padding:6px 12px 10px;margin:0;border-top:1px solid var(--line)}
+.nbox>.btn{margin-top:10px}
+.pqb .pqsel{flex:1;min-width:0;padding:6px 8px}
