@@ -28,6 +28,13 @@ let shows=loadShows();
 const LSP='crm.partners';
 function loadPartners(){try{const v=JSON.parse(localStorage.getItem(LSP));if(v&&typeof v==='object'&&!Array.isArray(v))return v}catch{}return {}}
 let partners=loadPartners();
+const LSD2='crm.sdata';
+function loadS(){try{const v=JSON.parse(localStorage.getItem(LSD2));if(v&&typeof v==='object'&&!Array.isArray(v))return v}catch{}return {}}
+let sdata=loadS();
+const uid=()=>'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+function sd(n){if(!sdata[n])sdata[n]={u:0,log:[],tasks:[]};if(!sdata[n].qs)sdata[n].qs=[];return sdata[n]}
+function saveSLocal(){try{localStorage.setItem(LSD2,JSON.stringify(sdata))}catch{}}
+function saveS(n){sd(n).u=Date.now();saveSLocal();notify()}
 const splitP=x=>String(x||'').split(/[,،]/).map(y=>y.trim()).filter(Boolean);
 function showNames(){const a=[...shows];leads.forEach(l=>Object.keys(shOf(l)).forEach(n=>{if(!a.includes(n))a.push(n)}));return a}
 function saveShows(){showsUpdated=Date.now();try{localStorage.setItem(LSS,JSON.stringify(shows));localStorage.setItem(LSP,JSON.stringify(partners));localStorage.setItem(LSU,String(showsUpdated))}catch{}notify()}
@@ -41,7 +48,7 @@ function shLine(n,o){
   const m=money(o.price);if(m)parts.push('מחיר: '+m+(o.pnote?' ('+o.pnote+')':''));
   return {n,parts};
 }
-let editing=null,pboxOpen=false;
+let editing=null,pboxOpen=false;const expandedP=new Set(),jAll=new Set();
 let view=['show','partner'].includes(localStorage.getItem('crm.view'))?localStorage.getItem('crm.view'):'contact';
 const expanded=new Set();
 let leads=[],filterStage=null,openId=null,dueOnly=false;
@@ -66,7 +73,7 @@ function remove(id){
 function newLead(o){
   return Object.assign({id:'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:'',org:'',city:'',type:'מתנ"ס',role:'רכז/ת תרבות',phone:'',email:'',stage:'new',interest:[],next:'',notes:'',log:[],created:Date.now()},o||{});
 }
-function addLog(l,text){l.log=[{t:Date.now(),text},...(l.log||[])].slice(0,60)}
+function addLog(l,text,show){const e={t:Date.now(),text};if(show)e.show=show;l.log=[e,...(l.log||[])].slice(0,80)}
 
 function visible(){
   const q=$('#q').value.trim().toLowerCase(),due=dueOnly,t=today();
@@ -91,6 +98,7 @@ function dueChip(d,t){
 function openTasks(){
   const out=[];
   leads.forEach(l=>{if(l.stage==='lost')return;(l.tasks||[]).forEach(k=>{if(!k.done)out.push({l,k})})});
+  Object.keys(sdata).forEach(n=>(sdata[n].tasks||[]).forEach(k=>{if(!k.done)out.push({l:null,s:n,k})}));
   const key=x=>x.k.due||'9999-99';
   out.sort((a,b)=>key(a)<key(b)?-1:key(a)>key(b)?1:(a.k.created||0)-(b.k.created||0));
   return out;
@@ -104,10 +112,17 @@ function renderTasks(){
   if(!all.length){h+='<div class="tkempty">אין משימות פתוחות. אפשר להוסיף בכרטיס ליד, או לכתוב בהערות שורה שמתחילה במקף, למשל: - לשלוח וידאו</div>'}
   else{
     const list=tasksAll?all:all.slice(0,5);
-    h+=list.map(({l,k})=>`<div class="tk"><input type="checkbox" class="tcb" data-l="${l.id}" data-t="${k.id}" aria-label="סימון כבוצע"><div class="tx" data-openlead="${l.id}"><div class="tt">${esc(k.text)}</div><div class="tm">${esc(l.name||'ללא שם')}${k.show?' · '+esc(k.show):''} ${dueChip(k.due,t)}</div></div></div>`).join('');
+    h+=list.map(({l,s,k})=>l?`<div class="tk"><input type="checkbox" class="tcb" data-l="${l.id}" data-t="${k.id}" aria-label="סימון כבוצע"><div class="tx" data-openlead="${l.id}"><div class="tt">${esc(k.text)}</div><div class="tm">${esc(l.name||'ללא שם')}${k.show?' · '+esc(k.show):''} ${dueChip(k.due,t)}</div></div></div>`:`<div class="tk"><input type="checkbox" class="tcb" data-s="${esc(s)}" data-t="${k.id}" aria-label="סימון כבוצע"><div class="tx" data-openshow="${esc(s)}"><div class="tt">${esc(k.text)}</div><div class="tm">שותף: ${esc(splitP(partners[s]).join(', ')||'ללא')} · ${esc(s)} ${dueChip(k.due,t)}</div></div></div>`).join('');
     if(all.length>5)h+=`<button type="button" class="btn sm tkmore" id="tkMore">${tasksAll?'הצג פחות':'הצג את כל '+all.length}</button>`;
   }
   box.innerHTML=h;
+}
+function toggleShowTask(n,tid,done){
+  const d=sd(n),k=d.tasks.find(x=>x.id===tid);if(!k)return;
+  const prev=clone(d);k.done=done;k.doneAt=done?Date.now():0;
+  d.log.unshift({id:uid(),t:Date.now(),text:(done?'משימה הושלמה: ':'משימה נפתחה מחדש: ')+k.text});
+  saveS(n);render();
+  if(done)toast('המשימה סומנה כבוצעה',()=>{sdata[n]=prev;saveS(n);render()});
 }
 function toggleTask(lid,tid,done){
   const l=leads.find(x=>x.id===lid);if(!l)return;
@@ -117,17 +132,19 @@ function toggleTask(lid,tid,done){
   persist(l);
   if(done)toast('המשימה סומנה כבוצעה',()=>persist(prev));
 }
-function tasksEditHtml(l){
+function tasksEditHtml(l,isNew){
   const t=today(),opts=[...new Set([...shows,...Object.keys(shOf(l))])];
   const list=(l.tasks||[]).map(k=>`<div class="etk"><label><input type="checkbox" class="etc" data-t="${k.id}"${k.done?' checked':''}> <span class="${k.done?'dn':''}">${esc(k.text)}${k.show?' · '+esc(k.show):''}</span></label>${k.due&&!k.done?dueChip(k.due,t):''}<button type="button" class="btn sm danger" data-deltask="${k.id}" aria-label="מחיקה">✕</button></div>`).join('');
-  return `<h3 style="margin:6px 0">משימות</h3><div id="tkBox">${list||'<div class="sub">אין משימות</div>'}</div>
-  <div class="addtk"><input id="tkText" class="login" placeholder="משימה חדשה, למשל: לשלוח וידאו של הכל זהב">
-  <div class="addtk2"><select id="tkShow" class="login"><option value="">כל המופעים</option>${opts.map(n=>`<option>${esc(n)}</option>`).join('')}</select><input id="tkDue" type="date" class="login"><button type="button" class="btn pri" id="tkAdd">הוסף</button></div></div>`;
+  return `<div class="qa"><h3 style="margin:0 0 6px">הוספה מהירה</h3>
+  <input id="qaText" class="login" placeholder="כתוב כאן, ובחר מה זה: עדכון או משימה">
+  <div class="addtk2"><select id="qaShow" class="login" aria-label="על איזה מופע"><option value="">כל המופעים</option>${opts.map(n=>`<option>${esc(n)}</option>`).join('')}</select><input id="qaDue" type="date" class="login" aria-label="תאריך ליעד (למשימה)"></div>
+  <div class="qab"><button type="button" class="btn pri" id="qaTask">☐ הוסף למה לעשות</button>${isNew?'':'<button type="button" class="btn" id="qaLog">📝 רשום במה קרה</button>'}</div></div>
+  <h3 style="margin:14px 0 4px">מה לעשות <small class="sub">משימות</small></h3><div id="tkBox">${list||'<div class="sub">אין משימות</div>'}</div>`;
 }
 
 function partnerBox(){
   const names=showNames(),miss=names.filter(n=>!splitP(partners[n]).length).length;
-  return `<details class="pbox" id="pbox"${pboxOpen||miss===names.length?' open':''}><summary>שותפים למופעים${miss?` <small>(${miss} ללא שותף)</small>`:''}</summary>${names.map(n=>`<label class="pbr"><span>${esc(n)}</span><input class="login" data-pshow="${esc(n)}" value="${esc(partners[n]||'')}" placeholder="שם השותף" aria-label="שותף למופע ${esc(n)}"></label>`).join('')}<div class="sub">אפשר כמה שותפים, מופרדים בפסיק.</div></details>`;
+  return `<details class="pbox" id="pbox"${pboxOpen||miss===names.length?' open':''}><summary>שיוך מופעים לשותפים${miss?` <small>(${miss} ללא שותף)</small>`:''}</summary>${names.map(n=>`<label class="pbr"><span>${esc(n)}</span><input class="login" data-pshow="${esc(n)}" value="${esc(partners[n]||'')}" placeholder="שם השותף" aria-label="שותף למופע ${esc(n)}"></label>`).join('')}<div class="sub">אפשר כמה שותפים, מופרדים בפסיק.</div><button type="button" class="btn pri" data-act="pclose" style="margin-top:8px">סיום</button></details>`;
 }
 function partnerHtml(rows,t){return partnerBox()+'<div id="pgroups">'+partnerGroups(rows,t)+'</div>'}
 function partnerGroups(rows,t){
@@ -136,31 +153,54 @@ function partnerGroups(rows,t){
   const order=[...byP.keys()].filter(Boolean).concat(byP.has('')?['']:[]);
   const anyP=order.some(Boolean);
   const dateOf=ts=>new Date(ts).toLocaleDateString('he-IL',{day:'numeric',month:'numeric'});
-  const shPre=e=>names.find(n=>e.text.startsWith(n+': '));
+  const eShow=e=>e.show||names.find(n=>e.text.startsWith(n+': '));
   let out=anyP?'':`<div class="empty"><b>עדיין לא הוגדרו שותפים</b>כתוב למעלה ליד כל מופע את שם השותף, והמופעים יתקבצו כאן.</div>`;
   order.forEach(p=>{
-    const seenT=new Set(),seenL=new Set();let blocks='',openN=0;
+    const key='p:'+p,open=expandedP.has(key);
+    const seenT=new Set(),seenL=new Set(),leadSet=new Set();let blocks='',openN=0;
     byP.get(p).forEach(n=>{
       const mem=rows.filter(l=>shOf(l)[n]||(l.tasks||[]).some(k=>!k.done&&k.show===n));
-      if(!mem.length)return;
+      const S=sd(n),sTasks=(S.tasks||[]).filter(k=>!k.done);openN+=sTasks.length;
       let inner='';
       mem.forEach(l=>{
+        leadSet.add(l.id);
         const o=shOf(l)[n];
         const line=o?shLine(n,o).parts:[];
         const tk=(l.tasks||[]).filter(k=>!k.done&&(k.show===n||(!k.show&&!seenT.has(k.id)))).filter(k=>{if(seenT.has(k.id))return false;seenT.add(k.id);return true});
         openN+=tk.length;
-        const ups=(l.log||[]).map((e,i)=>({e,i})).filter(({e,i})=>{const pre=shPre(e);if(pre)return pre===n;if(seenL.has(l.id+':'+i))return false;return true}).slice(0,3);
-        ups.forEach(({e,i})=>{if(!shPre(e))seenL.add(l.id+':'+i)});
+        const ups=(l.log||[]).map((e,i)=>({e,i})).filter(({e,i})=>{const pre=eShow(e);if(pre)return pre===n;if(seenL.has(l.id+':'+i))return false;return true}).slice(0,3);
+        ups.forEach(({e,i})=>{if(!eShow(e))seenL.add(l.id+':'+i)});
+        if(!open)return;
         inner+=`<div class="pl" style="--c:${stageOf(l.stage).c}"><div class="pln" data-openlead="${l.id}"><b>${esc(l.name||'ללא שם')}</b><span class="pstg">${esc(stageOf(l.stage).n)}</span></div>`+
           `<div class="meta">${[l.role,l.org,l.city].filter(Boolean).map(esc).join(' · ')}</div>`+
           (line.length?`<div class="pls">${line.map(x=>'<span class="pt">'+esc(x)+'</span>').join(' ')}</div>`:'')+
+          (l.notes?`<div class="pnote"><b>הערה:</b> ${esc(l.notes)}</div>`:'')+
           (tk.length?`<div class="rtks">${tk.map(k=>`<label class="rtk"><input type="checkbox" class="tcb" data-l="${l.id}" data-t="${k.id}"><span>${esc(k.text)}</span>${dueChip(k.due,t)}</label>`).join('')}</div>`:'')+
           (ups.length?`<ul class="pup">${ups.map(({e})=>`<li><time>${dateOf(e.t)}</time>${esc(e.text)}</li>`).join('')}</ul>`:'')+`</div>`;
       });
-      blocks+=`<div class="psh"><h3>${esc(n)} <small>${mem.length} ${mem.length===1?'ליד':'לידים'}</small></h3>${inner}</div>`;
+      if(!open)return;
+      const J=S.log||[],showAll=jAll.has(n),Jv=showAll?J:J.slice(0,4);
+      blocks+=`<div class="psh" data-sh="${esc(n)}"><h3>${esc(n)} <small>${mem.length} ${mem.length===1?'ליד':'לידים'}</small></h3>
+        <div class="pq"><input class="login pqi" data-qin="${esc(n)}" placeholder="כתוב עדכון או משימה למופע הזה" aria-label="עדכון או משימה למופע ${esc(n)}"><div class="pqb"><input type="date" class="login pqd" aria-label="תאריך ליעד (למשימה)"><button type="button" class="btn sm" data-qadd="log">📝 עדכון</button><button type="button" class="btn sm pri" data-qadd="task">☐ משימה</button></div></div>
+        ${sTasks.length?`<div class="pjh">מה לעשות</div><div class="rtks">${sTasks.map(k=>`<label class="rtk"><input type="checkbox" class="tcb" data-s="${esc(n)}" data-t="${k.id}"><span>${esc(k.text)}</span>${dueChip(k.due,t)}<button type="button" class="lgx" data-dst="${k.id}" data-s="${esc(n)}" aria-label="מחיקת משימה">✕</button></label>`).join('')}</div>`:''}
+        ${J.length?`<div class="pjh">מה קרה</div><ul class="pup">${Jv.map(e=>`<li><time>${dateOf(e.t)}</time>${esc(e.text)}<button type="button" class="lgx" data-dsj="${e.id}" data-s="${esc(n)}" aria-label="מחיקת רישום">✕</button></li>`).join('')}</ul>${J.length>4?`<button type="button" class="btn sm" data-jall="${esc(n)}">${showAll?'הצג פחות':'הצג את כל '+J.length}</button>`:''}`:''}
+        ${inner?`<div class="pjh">לידים במופע</div>${inner}`:''}</div>`;
     });
-    if(!blocks)return;
-    out+=`<h2 class="sec"><span>${esc(p||'ללא שותף')}</span><i>${openN?openN+(openN===1?' משימה':' משימות'):'אין משימות'}</i></h2>`+blocks;
+    let qsHtml='';
+    if(open&&p){
+      const K='@'+p,Q=sd(K).qs,oq=Q.filter(q=>!q.done),dq=Q.filter(q=>q.done);
+      qsHtml=`<div class="pqs"><h3>שאלות ל${esc(p)} <small>${oq.length?oq.length+' פתוחות':''}</small></h3>
+        <div class="pq"><input class="login qsin" data-qin="${esc(K)}" placeholder="שאלה לשאול בשיחה הבאה" aria-label="שאלה חדשה"><div class="pqb"><button type="button" class="btn sm pri" data-qsadd="${esc(K)}">+ הוסף שאלה</button></div></div>
+        ${oq.length?`<div class="rtks">${oq.map(q=>`<label class="rtk"><input type="checkbox" class="qck" data-k="${esc(K)}" data-id="${q.id}"><span>${esc(q.text)}</span><button type="button" class="lgx" data-dqs="${q.id}" data-k="${esc(K)}" aria-label="מחיקת שאלה">✕</button></label>`).join('')}</div>`:'<div class="sub">אין שאלות פתוחות</div>'}
+        ${dq.length?`<details class="pans"><summary>נשאלו ונענו (${dq.length})</summary>${dq.map(q=>`<div class="pa"><label class="rtk"><input type="checkbox" class="qck" data-k="${esc(K)}" data-id="${q.id}" checked><span>${esc(q.text)}</span><button type="button" class="lgx" data-dqs="${q.id}" data-k="${esc(K)}" aria-label="מחיקת שאלה">✕</button></label><input class="login qans" data-k="${esc(K)}" data-id="${q.id}" value="${esc(q.answer||'')}" placeholder="התשובה של ${esc(p)}"></div>`).join('')}</details>`:''}</div>`;
+    }
+    const nm=esc(p||'ללא שותף'),ns=byP.get(p).length;
+    const badge=openN?`<span class="tbadge">${openN===1?'משימה אחת':openN+' משימות'}</span>`:'';
+    if(!open){
+      out+=`<div class="crow" data-xp="${esc(key)}" role="button" tabindex="0" aria-expanded="false"><div class="cn"><div class="nm">${nm}</div><div class="meta">${ns} ${ns===1?'מופע':'מופעים'} · ${leadSet.size} לידים</div></div>${badge}<span class="cx" aria-hidden="true">▾</span></div>`;
+    }else{
+      out+=`<div class="pcard"><div class="pch" data-xp="${esc(key)}" role="button" tabindex="0" aria-expanded="true"><div class="cn"><div class="nm">${nm}</div></div>${badge}<span class="cx" aria-hidden="true">▴</span></div>${qsHtml}${blocks}</div>`;
+    }
   });
   return out||'<div class="empty">אין לידים להצגה.</div>';
 }
@@ -218,7 +258,9 @@ function render(){
     if(none.length)out+=`<h2 class="sec"><span>ללא מופע</span><i>${none.length}</i></h2>`+none.map(l=>rowHtml(l,null)).join('');
     $('#list').innerHTML=out;
   }else if(view==='partner'){
+    const keepQ={};document.querySelectorAll('.pqi,.qsin').forEach(i=>{if(i.value)keepQ[i.dataset.qin]=i.value});
     $('#list').innerHTML=partnerHtml(rows,t);
+    document.querySelectorAll('.pqi,.qsin').forEach(i=>{if(keepQ[i.dataset.qin])i.value=keepQ[i.dataset.qin]});
   }else{
     $('#list').innerHTML=rows.map(l=>expanded.has(l.id)?rowHtml(l,undefined):crowHtml(l)).join('');
   }
@@ -295,13 +337,12 @@ function editor(l,isNew,keep){
     <label class="f">תאריך מעקב הבא<input id="f-next" type="date" value="${esc(l.next)}"></label>
     <div class="full"><h3 style="margin:6px 0">מופעים ושיחות</h3><div id="shBox">${showsHtml(l)}</div>
       <div class="addsh"><input id="newShow" class="login" placeholder="מופע חדש, למשל: ערב שירי נעמי שמר"><button class="btn" id="addShow" type="button">הוסף מופע</button></div></div>
-    <label class="f full">הערות <small>(שורה שמתחילה ב- - הופכת למשימה)</small><textarea id="f-notes" rows="3">${esc(l.notes)}</textarea></label>
-    <div class="full">${tasksEditHtml(l)}</div>
+    <div class="full">${tasksEditHtml(l,isNew)}</div>
+    ${isNew?'':`<div class="full"><h3 style="margin:14px 0 4px">מה קרה <small class="sub">יומן</small></h3>
+    <ul class="log" id="logUl">${(l.log||[]).map((e,i)=>`<li><time>${new Date(e.t).toLocaleDateString('he-IL')}</time><span>${e.show?'<b class="lgs">'+esc(e.show)+'</b> ':''}${esc(e.text)}</span><button type="button" class="lgx" data-dellog="${i}" aria-label="מחיקת רישום">✕</button></li>`).join('')||'<li style="color:var(--mute)">אין רישומים עדיין</li>'}</ul></div>`}
+    <label class="f full">מידע קבוע <small>(רקע על איש הקשר, לא יומן. שורה שמתחילה ב- - הופכת למשימה)</small><textarea id="f-notes" rows="3">${esc(l.notes)}</textarea></label>
   </div>
-  ${isNew?'':`<h3>יומן</h3>
-  <div style="display:flex;gap:6px"><input id="f-log" class="login" style="flex:1" placeholder="מה קרה? למשל: דיברנו, ביקשה קליפים"><button class="btn" id="logAdd">הוסף</button></div>
-  <ul class="log" id="logUl">${(l.log||[]).map((e,i)=>`<li><time>${new Date(e.t).toLocaleDateString('he-IL')}</time>${esc(e.text)}<button type="button" class="lgx" data-dellog="${i}" aria-label="מחיקת רישום">✕</button></li>`).join('')||'<li style="color:var(--mute)">אין רישומים עדיין</li>'}</ul>
-  <h3>תבניות הודעה</h3>
+  ${isNew?'':`<h3>תבניות הודעה</h3>
   ${tpl.map((p,i)=>`<div><b style="font-size:13px">${esc(p.t)}</b><div class="tpl">${esc(p.x)}</div><button class="btn sm" data-copy="${i}">העתק</button></div>`).join('')}`}
   <div class="bar">
     <div><button class="btn pri" id="save">שמירה</button> <button class="btn" id="cancel">סגירה</button></div>
@@ -415,12 +456,28 @@ document.addEventListener('click',e=>{
     if(c)el.querySelector('.sum').textContent=sumText(domSh(el));
     t.textContent=c?'פתיחה ▾':'צמצום ▴';return;
   }
+  {const xp=t.closest('[data-xp]');if(xp){const k=xp.dataset.xp;if(expandedP.has(k))expandedP.delete(k);else expandedP.add(k);render();if(expandedP.has(k)){const el=[...document.querySelectorAll('.pch')].find(x=>x.dataset.xp===k);if(el)el.scrollIntoView({block:'start'})}return}}
+  if(t.dataset.act==='pclose'){const b=$('#pbox');if(b)b.open=false;return}
+  {const q=t.closest('[data-qadd]');if(q){const box=q.closest('.pq'),inp=box.querySelector('.pqi'),n=inp.dataset.qin,v=inp.value.trim();if(!v){inp.focus();return}
+    const d=sd(n);
+    if(q.dataset.qadd==='task')d.tasks.unshift(newTask(v,n,box.querySelector('.pqd').value));
+    else d.log.unshift({id:uid(),t:Date.now(),text:v});
+    inp.value='';saveS(n);render();
+    setTimeout(()=>{const i=[...document.querySelectorAll('.pqi')].find(x=>x.dataset.qin===n);if(i)i.focus({preventScroll:true})},0);return}}
+  if(t.dataset.qsadd){const K=t.dataset.qsadd,inp=[...document.querySelectorAll('.qsin')].find(x=>x.dataset.qin===K),v=inp.value.trim();if(!v){inp.focus();return}
+    sd(K).qs.unshift({id:uid(),text:v,done:false,answer:''});inp.value='';saveS(K);render();
+    setTimeout(()=>{const i=[...document.querySelectorAll('.qsin')].find(x=>x.dataset.qin===K);if(i)i.focus({preventScroll:true})},0);return}
+  if(t.dataset.dqs){const d=sd(t.dataset.k);d.qs=d.qs.filter(q=>q.id!==t.dataset.dqs);saveS(t.dataset.k);render();return}
+  if(t.dataset.dsj){const d=sd(t.dataset.s);d.log=d.log.filter(e=>e.id!==t.dataset.dsj);saveS(t.dataset.s);render();return}
+  if(t.dataset.dst){const d=sd(t.dataset.s);d.tasks=d.tasks.filter(k=>k.id!==t.dataset.dst);saveS(t.dataset.s);render();return}
+  if(t.dataset.jall){const n=t.dataset.jall;if(jAll.has(n))jAll.delete(n);else jAll.add(n);render();return}
+  {const os=t.closest('[data-openshow]');if(os){const n=os.dataset.openshow;view='partner';try{localStorage.setItem('crm.view',view)}catch{}expandedP.add('p:'+(splitP(partners[n])[0]||''));render();const el=[...document.querySelectorAll('.psh')].find(x=>x.dataset.sh===n);if(el)el.scrollIntoView({block:'start'});return}}
   if(t.id==='tkMore'){tasksAll=!tasksAll;renderTasks();return}
   if(t.closest('[data-openlead]')){const l=leads.find(x=>x.id===t.closest('[data-openlead]').dataset.openlead);if(l)editor(l,false);return}
-  if(t.id==='tkAdd'){
-    const tx=$('#tkText').value.trim();if(!tx){$('#tkText').focus();return}
+  if(t.id==='qaTask'){
+    const tx=$('#qaText').value.trim();if(!tx){$('#qaText').focus();return}
     readForm(editing.l);
-    (editing.l.tasks=editing.l.tasks||[]).push(newTask(tx,$('#tkShow').value,$('#tkDue').value));
+    (editing.l.tasks=editing.l.tasks||[]).push(newTask(tx,$('#qaShow').value,$('#qaDue').value));
     editor(editing.l,editing.isNew,true);return;
   }
   if(t.dataset.deltask){readForm(editing.l);editing.l.tasks=(editing.l.tasks||[]).filter(k=>k.id!==t.dataset.deltask);editor(editing.l,editing.isNew,true);return}
@@ -432,9 +489,9 @@ document.addEventListener('click',e=>{
   if(t.id==='addShowP'){addShowName($('#newShowP').value);showsPanel();return}
   if(t.dataset.rmshow!==undefined){shows.splice(+t.dataset.rmshow,1);saveShows();showsPanel();return}
   if(t.id==='del'){if(t.dataset.sure){remove(openId);closeOv()}else{t.dataset.sure=1;t.textContent='לחץ שוב למחיקה סופית'}return}
-  if(t.id==='logAdd'){
-    const v=$('#f-log').value.trim();if(!v)return;
-    const l=editing.l;readForm(l);addLog(l,v);persist(l);editor(l,false,true);return;
+  if(t.id==='qaLog'){
+    const v=$('#qaText').value.trim();if(!v){$('#qaText').focus();return}
+    const l=editing.l;readForm(l);addLog(l,v,$('#qaShow').value);persist(l);editor(l,false,true);return;
   }
   if(t.dataset.copy!==undefined){copyText(JSON.parse($('#dlg').dataset.tpl)[+t.dataset.copy],t);return}
   if(t.dataset.done){
@@ -450,24 +507,31 @@ document.addEventListener('click',e=>{
   if(row){const l=leads.find(x=>x.id===row.dataset.id);if(l)editor(l,false)}
 });
 document.addEventListener('change',e=>{
-  if(e.target.dataset&&e.target.dataset.pshow!==undefined){const n=e.target.dataset.pshow,v=e.target.value.trim();if(v)partners[n]=v;else delete partners[n];saveShows();if(e.target.closest('#pbox')){const g=$('#pgroups');if(g)g.innerHTML=partnerGroups(visible(),today());const b=$('#pbox'),m=showNames().filter(x=>!splitP(partners[x]).length).length;if(b)b.querySelector('summary').innerHTML='שותפים למופעים'+(m?` <small>(${m} ללא שותף)</small>`:'')}else render();return}
+  if(e.target.dataset&&e.target.dataset.pshow!==undefined){const n=e.target.dataset.pshow,v=e.target.value.trim();if(v)partners[n]=v;else delete partners[n];saveShows();if(!e.target.closest('#pbox'))render();return}
   const c=e.target.classList;
-  if(c&&c.contains('tcb')){toggleTask(e.target.dataset.l,e.target.dataset.t,e.target.checked);return}
+  if(c&&c.contains('qck')){const d=sd(e.target.dataset.k),q=d.qs.find(x=>x.id===e.target.dataset.id);if(q){q.done=e.target.checked;saveS(e.target.dataset.k);render()}return}
+  if(c&&c.contains('qans')){const d=sd(e.target.dataset.k),q=d.qs.find(x=>x.id===e.target.dataset.id);if(q){q.answer=e.target.value.trim();saveS(e.target.dataset.k)}return}
+  if(c&&c.contains('tcb')){if(e.target.dataset.s!==undefined)toggleShowTask(e.target.dataset.s,e.target.dataset.t,e.target.checked);else toggleTask(e.target.dataset.l,e.target.dataset.t,e.target.checked);return}
   if(c&&c.contains('etc')){const k=(editing.l.tasks||[]).find(x=>x.id===e.target.dataset.t);if(k){k.done=e.target.checked;k.doneAt=k.done?Date.now():0;e.target.nextElementSibling.classList.toggle('dn',k.done)}return}
   if(e.target.classList?.contains('s-on')){const sh=e.target.closest('.sh');sh.querySelector('.shb').hidden=!e.target.checked;
     const tg=sh.querySelector('.tog');tg.hidden=!e.target.checked;sh.classList.remove('collapsed');tg.textContent='צמצום ▴';return}
   const id=e.target.dataset?.stage;
   if(id){const l=leads.find(x=>x.id===id);if(!l)return;l.stage=e.target.value;addLog(l,'שלב שונה ל: '+stageOf(l.stage).n);persist(l)}
 });
-document.addEventListener('toggle',e=>{if(e.target.id==='pbox')pboxOpen=e.target.open},true);
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeOv()});
+document.addEventListener('toggle',e=>{if(e.target.id==='pbox'){pboxOpen=e.target.open;if(!e.target.open)render()}},true);
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape')closeOv();
+  if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('pqi')){e.preventDefault();const b=e.target.closest('.pq').querySelector('[data-qadd=log]');if(b)b.click()}
+  if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('qsin')){e.preventDefault();const b=e.target.closest('.pq').querySelector('[data-qsadd]');if(b)b.click()}
+  if(e.key==='Enter'&&e.target.id==='qaText'&&!$('#qaLog')){e.preventDefault();$('#qaTask').click()}
+});
 $('#q').addEventListener('input',render);
 addEventListener('scroll',()=>{const y=scrollY;$('#tools').classList.toggle('stuck',y>90);$('#up').classList.toggle('on',y>500)},{passive:true});
 
 /* ---------- אתחול ---------- */
 window.App={
-  getData:()=>({leads:JSON.parse(JSON.stringify(leads)),deleted:Object.assign({},deleted),shows:shows.slice(),partners:Object.assign({},partners),showsUpdated}),
-  replaceData:d=>{leads=d.leads;deleted=d.deleted;if(d.showsUpdated>showsUpdated){shows=d.shows;partners=d.partners||partners;showsUpdated=d.showsUpdated;try{localStorage.setItem(LSS,JSON.stringify(shows));localStorage.setItem(LSP,JSON.stringify(partners));localStorage.setItem(LSU,String(showsUpdated))}catch{}}saveLocal();render()},
+  getData:()=>({leads:JSON.parse(JSON.stringify(leads)),deleted:Object.assign({},deleted),shows:shows.slice(),partners:Object.assign({},partners),sdata:JSON.parse(JSON.stringify(sdata)),showsUpdated}),
+  replaceData:d=>{if(d.sdata){sdata=d.sdata;saveSLocal()}leads=d.leads;deleted=d.deleted;if(d.showsUpdated>showsUpdated){shows=d.shows;partners=d.partners||partners;showsUpdated=d.showsUpdated;try{localStorage.setItem(LSS,JSON.stringify(shows));localStorage.setItem(LSP,JSON.stringify(partners));localStorage.setItem(LSU,String(showsUpdated))}catch{}}saveLocal();render()},
   onChange:f=>listeners.push(f),
   toast:m=>toast(m,null),
   canSync:()=>true,

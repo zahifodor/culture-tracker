@@ -186,3 +186,29 @@ label.f small{color:var(--mute);font-size:12px}
 .pbox summary small{color:var(--mute);font-weight:400}
 .pbr{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--line)}
 .pbr span{font-size:15px;font-weight:600}
+
+.pcard{background:var(--card);border:1px solid var(--accent);border-radius:12px;padding:0 12px 10px}
+.pch{display:flex;align-items:center;gap:10px;min-height:56px;cursor:pointer}
+.pch .cn{flex:1}.pch .nm{font-weight:700;font-size:18px;color:var(--accent)}
+.pcard .psh{border-top:1px solid var(--line);padding-top:8px}
+.pq{display:flex;flex-direction:column;gap:6px;margin:6px 0 8px}
+.pqb{display:flex;gap:6px;align-items:center}
+.pqb .pqd{flex:1;min-width:0;padding:6px 8px}
+.pjh{font-size:13px;font-weight:700;color:var(--mute);margin:10px 0 2px}
+.pnote{font-size:14px;margin-top:4px;white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.rtk .lgx{margin-inline-start:auto}
+.pup li{display:flex;gap:4px;align-items:flex-start}
+.pup li time{flex:none}
+.log li span{flex:1}
+.lgs{font-size:12px;color:var(--accent)}
+.qa{background:var(--bg);border-radius:10px;padding:10px}
+.qa .addtk2{display:flex;gap:6px;margin:6px 0}
+.qa .addtk2>*{flex:1;min-width:0}
+.qab{display:flex;gap:6px;flex-wrap:wrap}
+.qab .btn{flex:1}
+
+.pqs{border-top:1px solid var(--line);padding-top:8px}
+.pqs h3{margin:0 0 4px;font-size:16px;color:var(--accent)}
+.pqs h3 small{color:var(--mute);font-weight:400;font-size:13px}
+.pans{margin-top:8px}.pans summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:36px;display:flex;align-items:center}
+.pa{margin:4px 0 8px}.pa .qans{margin-top:2px}
