@@ -318,3 +318,5 @@ header{align-items:center;margin-bottom:10px}
 .sec.rm{background:none;padding:0;margin:0}
 .sec .dh{background:linear-gradient(var(--mute),var(--mute)) center 7px/10px 2px no-repeat,linear-gradient(var(--mute),var(--mute)) center 11px/10px 2px no-repeat,linear-gradient(var(--mute),var(--mute)) center 15px/10px 2px no-repeat,var(--bg)}
 .sec .secb{padding-left:30px}
+.pcard .pch{border-bottom:1px solid #eef1f3;padding-bottom:10px;margin-bottom:4px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pcard .pch{border-color:#222e38}}
