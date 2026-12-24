@@ -190,13 +190,13 @@ function partnerGroups(rows,t){
       if(!mn.length&&!tk.length)return;
       leadSet.add(l.id);openN+=tk.length;
       const st=mn.map(n=>{const x=shLine(n,sh[n]);return x.parts.length?(multi?n+': ':'')+x.parts.join(' · '):''}).filter(Boolean).join(' | ');
-      lg.set(l.id,{l,tks:tk,st});
+      lg.set(l.id,{l,tks:tk,st,mn});
     });
     let qsHtml='';
     if(open){
       const K='@'+p,Ik=p?ideasFor(p):[];
       const tag=k=>multi&&k.show?`<small class="tgs">${esc(k.show)}</small>`:'';
-      const tasksHtml=[...lg.values()].map(({l,tks,st})=>`<div class="tgl"><div class="tgn" data-openlead="${l.id}">${esc(l.name||'ללא שם')}${st?` <small class="tgst">${esc(st)}</small>`:''}</div>${tks.map(k=>`<label class="rtk"><input type="checkbox" class="tcb" data-l="${l.id}" data-t="${k.id}"><span>${esc(k.text)}</span>${tag(k)}${dueChip(k.due,t)}</label>`).join('')}</div>`).join('')+
+      const tasksHtml=[...lg.values()].map(({l,tks,st,mn})=>`<div class="tgl"><div class="tgn" data-openlead="${l.id}">${esc(l.name||'ללא שם')}${st?` <small class="tgst">${esc(st)}</small>`:''}${mn&&mn.length?` <small class="tgsh">(${esc(mn.join(', '))})</small>`:''}</div>${tks.map(k=>`<label class="rtk"><input type="checkbox" class="tcb" data-l="${l.id}" data-t="${k.id}"><span>${esc(k.text)}</span>${tag(k)}${dueChip(k.due,t)}</label>`).join('')}</div>`).join('')+
         sg.map(({n,tasks})=>`<div class="tgl"><div class="tgn">כללי${multi?' · '+esc(n):''}</div>${tasks.map(k=>`<label class="rtk"><input type="checkbox" class="tcb" data-s="${esc(n)}" data-t="${k.id}"><span>${esc(k.text)}</span>${dueChip(k.due,t)}<button type="button" class="lgx" data-dst="${k.id}" data-s="${esc(n)}" aria-label="מחיקת משימה">✕</button></label>`).join('')}</div>`).join('');
       qsHtml=`<div class="pqs"><div class="nbox">
         ${p?`<textarea class="pnotes" rows="2" data-k="${esc(K)}" placeholder="הערות לפגישה עם ${esc(p)}" aria-label="הערות על ${esc(p)}">${esc(sd(K).notes||'')}</textarea>`:''}
