@@ -180,3 +180,9 @@ label.f small{color:var(--mute);font-size:12px}
 .shm{display:grid;grid-template-columns:1fr auto;gap:6px 8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
 .shm .shn{font-weight:600}
 .shm .pin{grid-column:1/2}
+
+.pbox{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin-bottom:6px}
+.pbox summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;align-items:center;gap:6px}
+.pbox summary small{color:var(--mute);font-weight:400}
+.pbr{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:center;padding:5px 0;border-top:1px solid var(--line)}
+.pbr span{font-size:15px;font-weight:600}

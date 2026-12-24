@@ -41,7 +41,7 @@ function shLine(n,o){
   const m=money(o.price);if(m)parts.push('מחיר: '+m+(o.pnote?' ('+o.pnote+')':''));
   return {n,parts};
 }
-let editing=null;
+let editing=null,pboxOpen=false;
 let view=['show','partner'].includes(localStorage.getItem('crm.view'))?localStorage.getItem('crm.view'):'contact';
 const expanded=new Set();
 let leads=[],filterStage=null,openId=null,dueOnly=false;
@@ -125,14 +125,19 @@ function tasksEditHtml(l){
   <div class="addtk2"><select id="tkShow" class="login"><option value="">כל המופעים</option>${opts.map(n=>`<option>${esc(n)}</option>`).join('')}</select><input id="tkDue" type="date" class="login"><button type="button" class="btn pri" id="tkAdd">הוסף</button></div></div>`;
 }
 
-function partnerHtml(rows,t){
+function partnerBox(){
+  const names=showNames(),miss=names.filter(n=>!splitP(partners[n]).length).length;
+  return `<details class="pbox" id="pbox"${pboxOpen||miss===names.length?' open':''}><summary>שותפים למופעים${miss?` <small>(${miss} ללא שותף)</small>`:''}</summary>${names.map(n=>`<label class="pbr"><span>${esc(n)}</span><input class="login" data-pshow="${esc(n)}" value="${esc(partners[n]||'')}" placeholder="שם השותף" aria-label="שותף למופע ${esc(n)}"></label>`).join('')}<div class="sub">אפשר כמה שותפים, מופרדים בפסיק.</div></details>`;
+}
+function partnerHtml(rows,t){return partnerBox()+'<div id="pgroups">'+partnerGroups(rows,t)+'</div>'}
+function partnerGroups(rows,t){
   const names=showNames(),byP=new Map();
   names.forEach(n=>{const ps=splitP(partners[n]);(ps.length?ps:['']).forEach(p=>{if(!byP.has(p))byP.set(p,[]);byP.get(p).push(n)})});
   const order=[...byP.keys()].filter(Boolean).concat(byP.has('')?['']:[]);
   const anyP=order.some(Boolean);
   const dateOf=ts=>new Date(ts).toLocaleDateString('he-IL',{day:'numeric',month:'numeric'});
   const shPre=e=>names.find(n=>e.text.startsWith(n+': '));
-  let out=anyP?'':`<div class="empty"><b>עדיין לא הוגדרו שותפים</b>ב"ניהול מופעים" כותבים ליד כל מופע את שם השותף, ואז כל המופעים של אותו שותף יתקבצו כאן.<br><button type="button" class="btn pri" data-act="shows" style="margin-top:10px">ניהול מופעים</button></div>`;
+  let out=anyP?'':`<div class="empty"><b>עדיין לא הוגדרו שותפים</b>כתוב למעלה ליד כל מופע את שם השותף, והמופעים יתקבצו כאן.</div>`;
   order.forEach(p=>{
     const seenT=new Set(),seenL=new Set();let blocks='',openN=0;
     byP.get(p).forEach(n=>{
@@ -445,7 +450,7 @@ document.addEventListener('click',e=>{
   if(row){const l=leads.find(x=>x.id===row.dataset.id);if(l)editor(l,false)}
 });
 document.addEventListener('change',e=>{
-  if(e.target.dataset&&e.target.dataset.pshow!==undefined){const n=e.target.dataset.pshow,v=e.target.value.trim();if(v)partners[n]=v;else delete partners[n];saveShows();render();return}
+  if(e.target.dataset&&e.target.dataset.pshow!==undefined){const n=e.target.dataset.pshow,v=e.target.value.trim();if(v)partners[n]=v;else delete partners[n];saveShows();if(e.target.closest('#pbox')){const g=$('#pgroups');if(g)g.innerHTML=partnerGroups(visible(),today());const b=$('#pbox'),m=showNames().filter(x=>!splitP(partners[x]).length).length;if(b)b.querySelector('summary').innerHTML='שותפים למופעים'+(m?` <small>(${m} ללא שותף)</small>`:'')}else render();return}
   const c=e.target.classList;
   if(c&&c.contains('tcb')){toggleTask(e.target.dataset.l,e.target.dataset.t,e.target.checked);return}
   if(c&&c.contains('etc')){const k=(editing.l.tasks||[]).find(x=>x.id===e.target.dataset.t);if(k){k.done=e.target.checked;k.doneAt=k.done?Date.now():0;e.target.nextElementSibling.classList.toggle('dn',k.done)}return}
@@ -454,6 +459,7 @@ document.addEventListener('change',e=>{
   const id=e.target.dataset?.stage;
   if(id){const l=leads.find(x=>x.id===id);if(!l)return;l.stage=e.target.value;addLog(l,'שלב שונה ל: '+stageOf(l.stage).n);persist(l)}
 });
+document.addEventListener('toggle',e=>{if(e.target.id==='pbox')pboxOpen=e.target.open},true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeOv()});
 $('#q').addEventListener('input',render);
 addEventListener('scroll',()=>{const y=scrollY;$('#tools').classList.toggle('stuck',y>90);$('#up').classList.toggle('on',y>500)},{passive:true});
