@@ -305,3 +305,8 @@ header{align-items:center;margin-bottom:10px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sec{border-color:#222e38}:root:not([data-theme="light"]) .sec.rm{background:#1d2933}}
 .qrow .pqi{flex:1 1 auto;width:auto;min-width:0}
 .qrow .qplus{min-width:44px;padding:0 8px}
+
+.dh{touch-action:none;cursor:grab;font-size:22px;min-width:44px;min-height:44px;user-select:none;-webkit-user-select:none}
+.sec.dragging{position:relative;z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.18);background:var(--card);opacity:.95}
+.sec.ins{box-shadow:0 -3px 0 var(--accent)}
+.sec.insb{box-shadow:0 3px 0 var(--accent)}

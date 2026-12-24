@@ -205,7 +205,7 @@ function partnerGroups(rows,t){
       const base=['notes','tasks','ideas'],sv=(sd(K).order||[]).filter(x=>base.includes(x));
       const ord=[...sv,...base.filter(x=>!sv.includes(x))].filter(x=>secs[x]);
       const rm=reorderP===p;
-      const secHtml=ord.map((x,i)=>`<div class="sec${rm?' rm':''}">${rm?`<div class="mvb"><button type="button" class="btn mv" data-mv="-1" data-sec="${x}" data-k="${esc(K)}" ${i===0?'disabled':''} aria-label="הזז למעלה">▲</button><button type="button" class="btn mv" data-mv="1" data-sec="${x}" data-k="${esc(K)}" ${i===ord.length-1?'disabled':''} aria-label="הזז למטה">▼</button></div>`:''}<div class="secb">${secs[x]}</div></div>`).join('');
+      const secHtml=ord.map((x,i)=>`<div class="sec${rm?' rm':''}" data-sec="${x}" data-k="${esc(K)}">${rm?`<div class="mvb"><button type="button" class="btn mv dh" aria-label="גרור כדי לשנות סדר" title="גרור">⠿</button></div>`:''}<div class="secb">${secs[x]}</div></div>`).join('');
       qsHtml=`<div class="pqs"><div class="nbox">
         ${secHtml}
         <div class="pq nbq"><div class="qrow"><input class="login pqi" data-qin="${esc(pshows[0])}" placeholder="משימה חדשה" aria-label="משימה חדשה"><button type="button" class="btn pri qplus" data-qadd="task" aria-label="הוספת משימה">+</button>${p?`<button type="button" class="btn qplus" data-ideanew="${esc(p)}" aria-label="רעיון חדש" title="רעיון חדש">💡</button>`:''}<button type="button" class="btn qplus${rm?' on':''}" data-reord="${esc(p)}" aria-label="שינוי סדר החלקים" title="שינוי סדר החלקים">⇅</button></div>${multi?`<div class="pqb"><select class="login pqsel" aria-label="למופע">${pshows.map(x=>`<option>${esc(x)}</option>`).join('')}</select><input type="date" class="login pqd" aria-label="תאריך ליעד"></div>`:`<input type="date" class="login pqd" hidden>`}</div></div></div>`;
@@ -566,7 +566,11 @@ addEventListener('scroll',()=>{const y=scrollY;$('#tools').classList.toggle('stu
 
 /* ---------- אתחול ---------- */
 let deferR=false,pnT=0;
-let reorderP=null;
+let reorderP=null,drag=null;
+document.addEventListener('pointerdown',e=>{const h=e.target.closest&&e.target.closest('.dh');if(!h)return;const el=h.closest('.sec');e.preventDefault();h.setPointerCapture(e.pointerId);drag={el,h,y0:e.clientY,id:e.pointerId,box:el.parentElement};el.classList.add('dragging')});
+document.addEventListener('pointermove',e=>{if(!drag)return;const{el,y0,box}=drag,dy=e.clientY-y0;el.style.transform='translateY('+dy+'px)';const others=[...box.querySelectorAll(':scope>.sec')].filter(x=>x!==el);others.forEach(x=>x.classList.remove('ins'));let t=null;for(const o of others){const r=o.getBoundingClientRect();if(e.clientY<r.top+r.height/2){t=o;break}}drag.t=t;(t||others[others.length-1]||el).classList.add(t?'ins':'insb')});
+function endDrag(e,ok){if(!drag)return;const{el,box,t,h,id}=drag;drag=null;try{h.releasePointerCapture(id)}catch{}el.style.transform='';el.classList.remove('dragging');box.querySelectorAll('.ins,.insb').forEach(x=>x.classList.remove('ins','insb'));if(!ok)return;const secs=[...box.querySelectorAll(':scope>.sec')].filter(x=>x!==el),ord=secs.map(x=>x.dataset.sec);const i=t?secs.indexOf(t):ord.length;ord.splice(i,0,el.dataset.sec);const k=el.dataset.k,d=sd(k);d.order=ord;saveS(k);render()}
+document.addEventListener('pointerup',e=>endDrag(e,true));document.addEventListener('pointercancel',e=>endDrag(e,false));
 function autosize(el){el.style.height='auto';el.style.height=Math.max(el.scrollHeight+2,84)+'px'}
 function autosizeAll(){document.querySelectorAll('textarea.pnotes').forEach(autosize)}
 new MutationObserver(()=>requestAnimationFrame(autosizeAll)).observe(document.getElementById('list'),{childList:true,subtree:true});
