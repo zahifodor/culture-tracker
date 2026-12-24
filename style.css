@@ -237,3 +237,7 @@ header{align-items:center;margin-bottom:10px}
 .idd{display:flex;gap:4px;align-items:center;font-size:14px;white-space:nowrap}
 .idin{margin-bottom:0}
 .dn{text-decoration:line-through;color:var(--mute)}
+
+.dlg textarea.ideanote{width:100%;min-height:50dvh;height:50dvh;resize:vertical;font-size:17px;line-height:1.6;padding:12px;background:var(--bg)}
+.idchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.pidea{padding:6px 0;border-bottom:1px dashed var(--line);font-size:15px;white-space:pre-wrap}

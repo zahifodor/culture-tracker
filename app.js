@@ -42,6 +42,19 @@ function migrateQs(){
   if(ch)saveSLocal();return ch;
 }
 function saveS(n){sd(n).u=Date.now();saveSLocal();notify()}
+const allPartners=()=>[...new Set(Object.values(partners).flatMap(splitP))];
+const ideaNote=()=>sd('#ideas').note||'';
+const isDoneLine=x=>/^\s*(✓|✔|\[x\])/i.test(x);
+function ideaLines(){return ideaNote().split('\n').map((text,i)=>({i,text})).filter(x=>x.text.trim())}
+function ideasFor(p){return ideaLines().filter(x=>x.text.includes('@'+p))}
+const stripTag=(x,p)=>x.replace('@'+p,'').replace(/\s{2,}/g,' ').trim();
+let ideaT=0;
+function flushIdea(){if(ideaT){clearTimeout(ideaT);ideaT=0;saveS('#ideas')}}
+function migrateIdeas(){
+  const d=sd('#ideas');if(!d.items||!d.items.length)return false;
+  const lines=d.items.slice().reverse().map(i=>(i.done?'✓ ':'')+i.text+(i.partner?' @'+i.partner:''));
+  d.note=((d.note?d.note.replace(/\s+$/,'')+'\n':'')+lines.join('\n'));d.items=[];d.u=Date.now();saveSLocal();return true;
+}
 function ideasStore(){const d=sd('#ideas');if(!d.items)d.items=[];return d.items}
 const splitP=x=>String(x||'').split(/[,،]/).map(y=>y.trim()).filter(Boolean);
 function showNames(){const a=[...shows];leads.forEach(l=>Object.keys(shOf(l)).forEach(n=>{if(!a.includes(n))a.push(n)}));return a}
@@ -196,11 +209,12 @@ function partnerGroups(rows,t){
     });
     let qsHtml='';
     if(open&&p){
-      const K='@'+p,nIdeas=ideasStore().filter(i=>i.partner===p&&!i.done).length;
+      const K='@'+p,nIdeas=ideasFor(p).filter(x=>!isDoneLine(x.text)).length;
       qsHtml=`<div class="pqs"><h3>הערות על ${esc(p)}</h3><textarea class="login pnotes" rows="4" data-k="${esc(K)}" placeholder="הערות חופשיות על השותף, נשמר אוטומטית" aria-label="הערות על ${esc(p)}">${esc(sd(K).notes||'')}</textarea>
         <div class="pjh">רעיונות לשיחה${nIdeas?' ('+nIdeas+')':''}</div>
-        <div class="pq"><input class="login idin" data-qin="${esc(p)}" placeholder="רעיון לדבר עליו עם ${esc(p)}" aria-label="רעיון חדש"><div class="pqb"><button type="button" class="btn sm" data-ideaadd="${esc(p)}">+ הוסף רעיון</button></div></div>
-        ${ideasStore().filter(i=>i.partner===p).map(i=>`<label class="rtk"><input type="checkbox" class="idc" data-id="${i.id}"${i.done?' checked':''}><span class="${i.done?'dn':''}">${esc(i.text)}</span><button type="button" class="lgx" data-didea="${i.id}" aria-label="מחיקת רעיון">✕</button></label>`).join('')}</div>`;
+        ${ideasFor(p).map(x=>`<div class="pidea${isDoneLine(x.text)?' dn':''}">${esc(stripTag(x.text,p))}</div>`).join('')}
+        <div class="pq"><input class="login idin" data-qin="${esc(p)}" placeholder="רעיון חדש לשיחה עם ${esc(p)}" aria-label="רעיון חדש"><div class="pqb"><button type="button" class="btn sm" data-ideaadd="${esc(p)}">+ הוסף</button><button type="button" class="btn sm" data-act="ideas">💡 פתח את כל הרשימה</button></div></div>
+      </div>`;
     }
     const nm=esc(p||'ללא שותף'),ns=byP.get(p).length;
     const badge=openN?`<span class="tbadge">${openN===1?'משימה אחת':openN+' משימות'}</span>`:'';
@@ -212,7 +226,7 @@ function partnerGroups(rows,t){
   });
   return out||'<div class="empty">אין לידים להצגה.</div>';
 }
-function renderIdeasBadge(){const b=$('#ideasBtn');if(!b)return;const n=ideasStore().filter(i=>!i.done).length;b.textContent='💡 רעיונות'+(n?' · '+n:'')}
+function renderIdeasBadge(){const b=$('#ideasBtn');if(!b)return;const n=ideaLines().filter(x=>!isDoneLine(x.text)).length;b.textContent='💡 רעיונות'+(n?' · '+n:'')}
 function render(){
   const t=today();renderIdeasBadge();
   $('#pipe').innerHTML=STAGES.map(s=>{
@@ -278,7 +292,7 @@ function render(){
 
 /* ---------- חלונות ---------- */
 function openOv(html){$('#toast').classList.remove('on');$('#dlg').innerHTML=html;$('#dlg').scrollTop=0;$('#ov').classList.add('on');document.body.classList.add('lock')}
-function closeOv(){$('#ov').classList.remove('on');document.body.classList.remove('lock');openId=null;$('#dlg').innerHTML=''}
+function closeOv(){flushIdea();$('#ov').classList.remove('on');document.body.classList.remove('lock');openId=null;$('#dlg').innerHTML=''}
 let undoFn=null,toastT=0;
 function toast(msg,undo){
   $('#toastTx').textContent=msg;undoFn=undo;$('#toastUndo').style.display=undo?'':'none';
@@ -374,14 +388,11 @@ function readForm(l){
 }
 
 function ideasPanel(){
-  const I=ideasStore(),open=I.filter(i=>!i.done),dn=I.filter(i=>i.done);
-  const P=[...new Set(Object.values(partners).flatMap(splitP))];
-  const row=i=>{const opts=[...new Set([...P,...(i.partner?[i.partner]:[])])];return `<div class="idl"><div class="idt">${esc(i.text)}</div><div class="idr"><select class="login idp" data-id="${i.id}" aria-label="שותף לשיחה על הרעיון"><option value="">ללא שותף</option>${opts.map(p=>`<option${p===i.partner?' selected':''}>${esc(p)}</option>`).join('')}</select><label class="idd"><input type="checkbox" class="idc" data-id="${i.id}"${i.done?' checked':''}> נדון</label><button type="button" class="lgx" data-didea="${i.id}" aria-label="מחיקת רעיון">✕</button></div></div>`};
-  panel('💡 רעיונות',`<div class="pq"><input id="ideaIn" class="login" placeholder="רעיון חדש, ו-Enter להוספה" aria-label="רעיון חדש"><button type="button" class="btn pri" id="ideaAdd">+ הוסף רעיון</button></div>
-  ${open.length?open.map(row).join(''):'<div class="sub">עוד אין רעיונות. כתוב את הראשון.</div>'}
-  ${dn.length?`<details class="pans"><summary>נדונו (${dn.length})</summary>${dn.map(row).join('')}</details>`:''}
-  <div class="sub" style="margin-top:8px">בחירת שותף ליד רעיון תציג אותו גם בכרטיס של אותו שותף.</div>`,'');
-  setTimeout(()=>{const i=$('#ideaIn');if(i)i.focus({preventScroll:true})},30);
+  const P=allPartners();
+  panel('💡 רעיונות',`<textarea id="ideaNote" class="login ideanote" placeholder="כתוב כאן חופשי, שורה לכל רעיון.&#10;כדי לשייך רעיון לשותף, הוסף בשורה @ ושם השותף." aria-label="רשימת רעיונות">${esc(ideaNote())}</textarea>
+  ${P.length?`<div class="idchips"><span class="sub">שיוך לשותף:</span>${P.map(p=>`<button type="button" class="btn sm" data-chip="${esc(p)}">@${esc(p)}</button>`).join('')}</div>`:''}
+  <div class="sub" style="margin-top:6px">שורה עם @שם-שותף מופיעה גם בכרטיס של השותף. שורה שמתחילה ב-✓ נחשבת כסגורה.</div>`,'');
+  setTimeout(()=>{const i=$('#ideaNote');if(i){i.focus({preventScroll:true});i.setSelectionRange(i.value.length,i.value.length)}},30);
 }
 function showsPanel(){
   panel('ניהול מופעים',`<p class="sub">הרשימה שמופיעה בכל ליד. בשדה "שותף" כותבים עם מי המופע, כדי לראות בתצוגה "לפי שותף" את כל המשימות והעדכונים מול אותו שותף. הסרת מופע מכאן לא מוחקת אותו מלידים שכבר סומנו עליו.</p>
@@ -487,11 +498,11 @@ document.addEventListener('click',e=>{
     sd(K).qs.unshift({id:uid(),text:v,done:false,answer:''});inp.value='';saveS(K);render();
     setTimeout(()=>{const i=[...document.querySelectorAll('.qsin')].find(x=>x.dataset.qin===K);if(i)i.focus({preventScroll:true})},0);return}
   if(t.id==='ideasBtn'){ideasPanel();return}
-  if(t.id==='ideaAdd'){const v=$('#ideaIn').value.trim();if(!v){$('#ideaIn').focus();return}ideasStore().unshift({id:uid(),text:v,partner:'',done:false,created:Date.now()});saveS('#ideas');ideasPanel();renderIdeasBadge();return}
+  if(t.dataset.act==='ideas'){ideasPanel();return}
+  if(t.dataset.chip){const ta=$('#ideaNote');ta.setRangeText('@'+t.dataset.chip+' ',ta.selectionStart,ta.selectionEnd,'end');ta.focus();ta.dispatchEvent(new Event('input',{bubbles:true}));return}
   if(t.dataset.ideaadd){const p=t.dataset.ideaadd,inp=[...document.querySelectorAll('.idin')].find(x=>x.dataset.qin===p),v=inp.value.trim();if(!v){inp.focus();return}
-    ideasStore().unshift({id:uid(),text:v,partner:p,done:false,created:Date.now()});inp.value='';saveS('#ideas');render();renderIdeasBadge();
+    const d=sd('#ideas');d.note=(d.note?d.note.replace(/\s+$/,'')+'\n':'')+v+' @'+p;inp.value='';saveS('#ideas');render();renderIdeasBadge();
     setTimeout(()=>{const i=[...document.querySelectorAll('.idin')].find(x=>x.dataset.qin===p);if(i)i.focus({preventScroll:true})},0);return}
-  if(t.dataset.didea){const d=sd('#ideas');d.items=d.items.filter(i=>i.id!==t.dataset.didea);saveS('#ideas');if($('#ideaIn'))ideasPanel();else render();renderIdeasBadge();return}
   if(t.dataset.togd!==undefined){const d=t.closest('.pqb').querySelector('.pqd');d.hidden=!d.hidden;if(!d.hidden)d.focus();return}
   if(t.dataset.dqs){const d=sd(t.dataset.k);d.qs=d.qs.filter(q=>q.id!==t.dataset.dqs);saveS(t.dataset.k);render();return}
   if(t.dataset.dsj){const d=sd(t.dataset.s);d.log=d.log.filter(e=>e.id!==t.dataset.dsj);saveS(t.dataset.s);render();return}
@@ -535,8 +546,6 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{
   if(e.target.dataset&&e.target.dataset.pshow!==undefined){const n=e.target.dataset.pshow,v=e.target.value.trim();if(v)partners[n]=v;else delete partners[n];saveShows();if(!e.target.closest('#pbox'))render();return}
   const c=e.target.classList;
-  if(c&&c.contains('idc')){const it=ideasStore().find(x=>x.id===e.target.dataset.id);if(it){it.done=e.target.checked;saveS('#ideas');if($('#ideaIn'))ideasPanel();else render();renderIdeasBadge()}return}
-  if(c&&c.contains('idp')){const it=ideasStore().find(x=>x.id===e.target.dataset.id);if(it){it.partner=e.target.value;saveS('#ideas')}return}
   if(c&&c.contains('pnotes')){sd(e.target.dataset.k).notes=e.target.value.trim();saveS(e.target.dataset.k);return}
   if(c&&c.contains('qck')){const d=sd(e.target.dataset.k),q=d.qs.find(x=>x.id===e.target.dataset.id);if(q){q.done=e.target.checked;saveS(e.target.dataset.k);render()}return}
   if(c&&c.contains('qans')){const d=sd(e.target.dataset.k),q=d.qs.find(x=>x.id===e.target.dataset.id);if(q){q.answer=e.target.value.trim();saveS(e.target.dataset.k)}return}
@@ -549,10 +558,10 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('toggle',e=>{if(e.target.id==='pbox'){pboxOpen=e.target.open;if(!e.target.open)render()}
   if(e.target.classList&&e.target.classList.contains('pld')){if(e.target.open)ldOpen.add(e.target.dataset.sh);else ldOpen.delete(e.target.dataset.sh)}},true);
+document.addEventListener('input',e=>{if(e.target.id==='ideaNote'){sd('#ideas').note=e.target.value;clearTimeout(ideaT);ideaT=setTimeout(()=>{ideaT=0;saveS('#ideas');renderIdeasBadge()},500)}});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape')closeOv();
   if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('pqi')){e.preventDefault();const b=e.target.closest('.pq').querySelector('[data-qadd=log]');if(b)b.click()}
-  if(e.key==='Enter'&&e.target.id==='ideaIn'){e.preventDefault();$('#ideaAdd').click()}
   if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('idin')){e.preventDefault();const b=e.target.closest('.pq').querySelector('[data-ideaadd]');if(b)b.click()}
   if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('qsin')){e.preventDefault();const b=e.target.closest('.pq').querySelector('[data-qsadd]');if(b)b.click()}
   if(e.key==='Enter'&&e.target.id==='qaText'&&!$('#qaLog')){e.preventDefault();$('#qaTask').click()}
@@ -563,11 +572,11 @@ addEventListener('scroll',()=>{const y=scrollY;$('#tools').classList.toggle('stu
 /* ---------- אתחול ---------- */
 window.App={
   getData:()=>({leads:JSON.parse(JSON.stringify(leads)),deleted:Object.assign({},deleted),shows:shows.slice(),partners:Object.assign({},partners),sdata:JSON.parse(JSON.stringify(sdata)),showsUpdated}),
-  replaceData:d=>{if(d.sdata){sdata=d.sdata;saveSLocal();migrateQs()}leads=d.leads;deleted=d.deleted;if(d.showsUpdated>showsUpdated){shows=d.shows;partners=d.partners||partners;showsUpdated=d.showsUpdated;try{localStorage.setItem(LSS,JSON.stringify(shows));localStorage.setItem(LSP,JSON.stringify(partners));localStorage.setItem(LSU,String(showsUpdated))}catch{}}saveLocal();render()},
+  replaceData:d=>{if(d.sdata){sdata=d.sdata;saveSLocal();migrateQs();migrateIdeas()}leads=d.leads;deleted=d.deleted;if(d.showsUpdated>showsUpdated){shows=d.shows;partners=d.partners||partners;showsUpdated=d.showsUpdated;try{localStorage.setItem(LSS,JSON.stringify(shows));localStorage.setItem(LSP,JSON.stringify(partners));localStorage.setItem(LSU,String(showsUpdated))}catch{}}saveLocal();render()},
   onChange:f=>listeners.push(f),
   toast:m=>toast(m,null),
   canSync:()=>true,
   syncPanel:()=>{panel('סנכרון והגדרות','<h3 style="margin-top:0">Google Drive</h3><div id="syncBox"></div><h3>הצעות מאנשי הקשר</h3><div id="ctBox"></div>','');DriveSync.renderSettings($('#syncBox'));Contacts.renderSettings($('#ctBox'))}
 };
-leads=loadLocal();migrateQs();render();
+leads=loadLocal();migrateQs();migrateIdeas();render();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
