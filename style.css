@@ -241,3 +241,11 @@ header{align-items:center;margin-bottom:10px}
 .dlg textarea.ideanote{width:100%;min-height:50dvh;height:50dvh;resize:vertical;font-size:17px;line-height:1.6;padding:12px;background:var(--bg)}
 .idchips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
 .pidea{padding:6px 0;border-bottom:1px dashed var(--line);font-size:15px;white-space:pre-wrap}
+
+.nbox{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--bg);margin-bottom:6px}
+.nbh{font-weight:700;color:var(--accent);padding:8px 12px 2px}
+.nbi{background:var(--warn-bg);color:var(--ink);padding:8px 12px;cursor:pointer;border-block:1px solid var(--line);margin-top:4px}
+.nbi .pidea{border:0;padding:3px 0;font-size:16px;font-weight:600}
+.nbe{display:block;font-size:12px;color:var(--warn);margin-top:4px}
+.dlg textarea.pnotes,textarea.pnotes{border:0;border-radius:0;background:transparent;width:100%;min-height:100px;padding:8px 12px;font-size:16px}
+.nbox .btn{margin:0 12px 10px}

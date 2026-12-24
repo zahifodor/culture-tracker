@@ -46,7 +46,8 @@ const allPartners=()=>[...new Set(Object.values(partners).flatMap(splitP))];
 const ideaNote=()=>sd('#ideas').note||'';
 const isDoneLine=x=>/^\s*(✓|✔|\[x\])/i.test(x);
 function ideaLines(){return ideaNote().split('\n').map((text,i)=>({i,text})).filter(x=>x.text.trim())}
-function ideasFor(p){return ideaLines().filter(x=>x.text.includes('@'+p))}
+function ideasFor(p){return ideaLines().filter(x=>x.text.includes('@'+p)&&cleanLine(x.text))}
+const cleanLine=t=>allPartners().reduce((a,p)=>a.split('@'+p).join(''),t).replace(/\s{2,}/g,' ').trim();
 const stripTag=(x,p)=>x.replace('@'+p,'').replace(/\s{2,}/g,' ').trim();
 let ideaT=0;
 function flushIdea(){if(ideaT){clearTimeout(ideaT);ideaT=0;saveS('#ideas')}}
@@ -209,12 +210,12 @@ function partnerGroups(rows,t){
     });
     let qsHtml='';
     if(open&&p){
-      const K='@'+p,nIdeas=ideasFor(p).filter(x=>!isDoneLine(x.text)).length;
-      qsHtml=`<div class="pqs"><h3>הערות על ${esc(p)}</h3><textarea class="login pnotes" rows="4" data-k="${esc(K)}" placeholder="הערות חופשיות על השותף, נשמר אוטומטית" aria-label="הערות על ${esc(p)}">${esc(sd(K).notes||'')}</textarea>
-        <div class="pjh">רעיונות לשיחה${nIdeas?' ('+nIdeas+')':''}</div>
-        ${ideasFor(p).map(x=>`<div class="pidea${isDoneLine(x.text)?' dn':''}">${esc(stripTag(x.text,p))}</div>`).join('')}
-        <div class="pq"><input class="login idin" data-qin="${esc(p)}" placeholder="רעיון חדש לשיחה עם ${esc(p)}" aria-label="רעיון חדש"><div class="pqb"><button type="button" class="btn sm" data-ideaadd="${esc(p)}">+ הוסף</button><button type="button" class="btn sm" data-act="ideas">💡 פתח את כל הרשימה</button></div></div>
-      </div>`;
+      const K='@'+p;
+      const Ik=ideasFor(p);
+      qsHtml=`<div class="pqs"><div class="nbox"><div class="nbh">הערות על ${esc(p)}</div>
+        ${Ik.length?`<div class="nbi" data-ideaopen="${esc(p)}" role="button" tabindex="0">${Ik.map(x=>`<div class="pidea${isDoneLine(x.text)?' dn':''}">💡 ${esc(stripTag(x.text,p))}</div>`).join('')}<span class="nbe">✎ עריכת הרעיונות</span></div>`:''}
+        <textarea class="pnotes" rows="4" data-k="${esc(K)}" placeholder="הערות חופשיות על ${esc(p)}, נשמר אוטומטית" aria-label="הערות על ${esc(p)}">${esc(sd(K).notes||'')}</textarea>
+        <button type="button" class="btn sm" data-ideanew="${esc(p)}">💡 רעיון חדש ל${esc(p)}</button></div></div>`;
     }
     const nm=esc(p||'ללא שותף'),ns=byP.get(p).length;
     const badge=openN?`<span class="tbadge">${openN===1?'משימה אחת':openN+' משימות'}</span>`:'';
@@ -226,7 +227,7 @@ function partnerGroups(rows,t){
   });
   return out||'<div class="empty">אין לידים להצגה.</div>';
 }
-function renderIdeasBadge(){const b=$('#ideasBtn');if(!b)return;const n=ideaLines().filter(x=>!isDoneLine(x.text)).length;b.textContent='💡 רעיונות'+(n?' · '+n:'')}
+function renderIdeasBadge(){const b=$('#ideasBtn');if(!b)return;const n=ideaLines().filter(x=>!isDoneLine(x.text)&&cleanLine(x.text)).length;b.textContent='💡 רעיונות'+(n?' · '+n:'')}
 function render(){
   const t=today();renderIdeasBadge();
   $('#pipe').innerHTML=STAGES.map(s=>{
@@ -281,9 +282,9 @@ function render(){
     if(none.length)out+=`<h2 class="sec"><span>ללא מופע</span><i>${none.length}</i></h2>`+none.map(l=>rowHtml(l,null)).join('');
     $('#list').innerHTML=out;
   }else if(view==='partner'){
-    const keepQ={};document.querySelectorAll('.pqi,.qsin,.idin').forEach(i=>{if(i.value)keepQ[i.dataset.qin]=i.value});
+    const keepQ={};document.querySelectorAll('.pqi,.qsin').forEach(i=>{if(i.value)keepQ[i.dataset.qin]=i.value});
     $('#list').innerHTML=partnerHtml(rows,t);
-    document.querySelectorAll('.pqi,.qsin,.idin').forEach(i=>{if(keepQ[i.dataset.qin])i.value=keepQ[i.dataset.qin]});
+    document.querySelectorAll('.pqi,.qsin').forEach(i=>{if(keepQ[i.dataset.qin])i.value=keepQ[i.dataset.qin]});
   }else{
     $('#list').innerHTML=rows.map(l=>expanded.has(l.id)?rowHtml(l,undefined):crowHtml(l)).join('');
   }
@@ -499,10 +500,9 @@ document.addEventListener('click',e=>{
     setTimeout(()=>{const i=[...document.querySelectorAll('.qsin')].find(x=>x.dataset.qin===K);if(i)i.focus({preventScroll:true})},0);return}
   if(t.id==='ideasBtn'){ideasPanel();return}
   if(t.dataset.act==='ideas'){ideasPanel();return}
+  {const io=t.closest('[data-ideaopen]');if(io){ideasPanel();return}}
+  if(t.dataset.ideanew){ideasPanel();const ta=$('#ideaNote');const cur=ta.value;ta.value=(cur&&!cur.endsWith('\n')?cur+'\n':cur)+'@'+t.dataset.ideanew+' ';ta.dispatchEvent(new Event('input',{bubbles:true}));setTimeout(()=>{ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length)},60);return}
   if(t.dataset.chip){const ta=$('#ideaNote');ta.setRangeText('@'+t.dataset.chip+' ',ta.selectionStart,ta.selectionEnd,'end');ta.focus();ta.dispatchEvent(new Event('input',{bubbles:true}));return}
-  if(t.dataset.ideaadd){const p=t.dataset.ideaadd,inp=[...document.querySelectorAll('.idin')].find(x=>x.dataset.qin===p),v=inp.value.trim();if(!v){inp.focus();return}
-    const d=sd('#ideas');d.note=(d.note?d.note.replace(/\s+$/,'')+'\n':'')+v+' @'+p;inp.value='';saveS('#ideas');render();renderIdeasBadge();
-    setTimeout(()=>{const i=[...document.querySelectorAll('.idin')].find(x=>x.dataset.qin===p);if(i)i.focus({preventScroll:true})},0);return}
   if(t.dataset.togd!==undefined){const d=t.closest('.pqb').querySelector('.pqd');d.hidden=!d.hidden;if(!d.hidden)d.focus();return}
   if(t.dataset.dqs){const d=sd(t.dataset.k);d.qs=d.qs.filter(q=>q.id!==t.dataset.dqs);saveS(t.dataset.k);render();return}
   if(t.dataset.dsj){const d=sd(t.dataset.s);d.log=d.log.filter(e=>e.id!==t.dataset.dsj);saveS(t.dataset.s);render();return}
@@ -562,7 +562,6 @@ document.addEventListener('input',e=>{if(e.target.id==='ideaNote'){sd('#ideas').
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape')closeOv();
   if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('pqi')){e.preventDefault();const b=e.target.closest('.pq').querySelector('[data-qadd=log]');if(b)b.click()}
-  if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('idin')){e.preventDefault();const b=e.target.closest('.pq').querySelector('[data-ideaadd]');if(b)b.click()}
   if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('qsin')){e.preventDefault();const b=e.target.closest('.pq').querySelector('[data-qsadd]');if(b)b.click()}
   if(e.key==='Enter'&&e.target.id==='qaText'&&!$('#qaLog')){e.preventDefault();$('#qaTask').click()}
 });
