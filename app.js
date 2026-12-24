@@ -25,7 +25,12 @@ const LSS='crm.shows';
 const SENT={none:'לא נשלחו חומרים',text:'חומר כתוב',video:'וידאו',both:'וידאו + חומר כתוב'};
 function loadShows(){try{const v=JSON.parse(localStorage.getItem(LSS));if(Array.isArray(v)&&v.length)return v}catch{}return SHOWS.slice()}
 let shows=loadShows();
-function saveShows(){showsUpdated=Date.now();try{localStorage.setItem(LSS,JSON.stringify(shows));localStorage.setItem(LSU,String(showsUpdated))}catch{}notify()}
+const LSP='crm.partners';
+function loadPartners(){try{const v=JSON.parse(localStorage.getItem(LSP));if(v&&typeof v==='object'&&!Array.isArray(v))return v}catch{}return {}}
+let partners=loadPartners();
+const splitP=x=>String(x||'').split(/[,،]/).map(y=>y.trim()).filter(Boolean);
+function showNames(){const a=[...shows];leads.forEach(l=>Object.keys(shOf(l)).forEach(n=>{if(!a.includes(n))a.push(n)}));return a}
+function saveShows(){showsUpdated=Date.now();try{localStorage.setItem(LSS,JSON.stringify(shows));localStorage.setItem(LSP,JSON.stringify(partners));localStorage.setItem(LSU,String(showsUpdated))}catch{}notify()}
 const blankSh=()=>({talked:false,sent:'none',date:'',price:'',pnote:''});
 function shOf(l){if(l.shows)return l.shows;const o={};(l.interest||[]).forEach(n=>o[n]=blankSh());return o}
 const money=p=>p===''||p==null||isNaN(+p)?'':(+p).toLocaleString('he-IL')+' ₪ + מע״מ';
@@ -37,7 +42,8 @@ function shLine(n,o){
   return {n,parts};
 }
 let editing=null;
-let view=localStorage.getItem('crm.view')==='show'?'show':'contact';
+let view=['show','partner'].includes(localStorage.getItem('crm.view'))?localStorage.getItem('crm.view'):'contact';
+const expanded=new Set();
 let leads=[],filterStage=null,openId=null,dueOnly=false;
 let deleted={};try{deleted=JSON.parse(localStorage.getItem(LSD))||{}}catch{}
 let showsUpdated=+localStorage.getItem(LSU)||0;
@@ -119,6 +125,40 @@ function tasksEditHtml(l){
   <div class="addtk2"><select id="tkShow" class="login"><option value="">כל המופעים</option>${opts.map(n=>`<option>${esc(n)}</option>`).join('')}</select><input id="tkDue" type="date" class="login"><button type="button" class="btn pri" id="tkAdd">הוסף</button></div></div>`;
 }
 
+function partnerHtml(rows,t){
+  const names=showNames(),byP=new Map();
+  names.forEach(n=>{const ps=splitP(partners[n]);(ps.length?ps:['']).forEach(p=>{if(!byP.has(p))byP.set(p,[]);byP.get(p).push(n)})});
+  const order=[...byP.keys()].filter(Boolean).concat(byP.has('')?['']:[]);
+  const anyP=order.some(Boolean);
+  const dateOf=ts=>new Date(ts).toLocaleDateString('he-IL',{day:'numeric',month:'numeric'});
+  const shPre=e=>names.find(n=>e.text.startsWith(n+': '));
+  let out=anyP?'':`<div class="empty"><b>עדיין לא הוגדרו שותפים</b>ב"ניהול מופעים" כותבים ליד כל מופע את שם השותף, ואז כל המופעים של אותו שותף יתקבצו כאן.<br><button type="button" class="btn pri" data-act="shows" style="margin-top:10px">ניהול מופעים</button></div>`;
+  order.forEach(p=>{
+    const seenT=new Set(),seenL=new Set();let blocks='',openN=0;
+    byP.get(p).forEach(n=>{
+      const mem=rows.filter(l=>shOf(l)[n]||(l.tasks||[]).some(k=>!k.done&&k.show===n));
+      if(!mem.length)return;
+      let inner='';
+      mem.forEach(l=>{
+        const o=shOf(l)[n];
+        const line=o?shLine(n,o).parts:[];
+        const tk=(l.tasks||[]).filter(k=>!k.done&&(k.show===n||(!k.show&&!seenT.has(k.id)))).filter(k=>{if(seenT.has(k.id))return false;seenT.add(k.id);return true});
+        openN+=tk.length;
+        const ups=(l.log||[]).map((e,i)=>({e,i})).filter(({e,i})=>{const pre=shPre(e);if(pre)return pre===n;if(seenL.has(l.id+':'+i))return false;return true}).slice(0,3);
+        ups.forEach(({e,i})=>{if(!shPre(e))seenL.add(l.id+':'+i)});
+        inner+=`<div class="pl" style="--c:${stageOf(l.stage).c}"><div class="pln" data-openlead="${l.id}"><b>${esc(l.name||'ללא שם')}</b><span class="pstg">${esc(stageOf(l.stage).n)}</span></div>`+
+          `<div class="meta">${[l.role,l.org,l.city].filter(Boolean).map(esc).join(' · ')}</div>`+
+          (line.length?`<div class="pls">${line.map(x=>'<span class="pt">'+esc(x)+'</span>').join(' ')}</div>`:'')+
+          (tk.length?`<div class="rtks">${tk.map(k=>`<label class="rtk"><input type="checkbox" class="tcb" data-l="${l.id}" data-t="${k.id}"><span>${esc(k.text)}</span>${dueChip(k.due,t)}</label>`).join('')}</div>`:'')+
+          (ups.length?`<ul class="pup">${ups.map(({e})=>`<li><time>${dateOf(e.t)}</time>${esc(e.text)}</li>`).join('')}</ul>`:'')+`</div>`;
+      });
+      blocks+=`<div class="psh"><h3>${esc(n)} <small>${mem.length} ${mem.length===1?'ליד':'לידים'}</small></h3>${inner}</div>`;
+    });
+    if(!blocks)return;
+    out+=`<h2 class="sec"><span>${esc(p||'ללא שותף')}</span><i>${openN?openN+(openN===1?' משימה':' משימות'):'אין משימות'}</i></h2>`+blocks;
+  });
+  return out||'<div class="empty">אין לידים להצגה.</div>';
+}
 function render(){
   const t=today();
   $('#pipe').innerHTML=STAGES.map(s=>{
@@ -136,19 +176,24 @@ function render(){
     return;
   }
   if(!rows.length){$('#list').innerHTML=`<div class="empty">אין תוצאות לסינון הנוכחי.</div>`;return}
+  const crowHtml=l=>{
+    const open=(l.tasks||[]).filter(k=>!k.done).length;
+    const sub=l.role||l.org||'';
+    return `<div class="crow" data-ex="${l.id}" role="button" tabindex="0" aria-expanded="false" style="--c:${stageOf(l.stage).c}"><div class="cn"><div class="nm">${esc(l.name||'ללא שם')}</div>${sub?'<div class="meta">'+esc(sub)+'</div>':''}</div>${open?`<span class="tbadge">${open===1?'משימה אחת':open+' משימות'}</span>`:''}<span class="cx" aria-hidden="true">▾</span></div>`;
+  };
   const rowHtml=(l,only)=>{
     let chip='';
     if(l.next&&!closed(l)){
       const cls=l.next<t?'late':l.next===t?'due':'';
       chip=`<span class="chip ${cls}">${l.next<t?'באיחור · ':l.next===t?'היום · ':'מעקב · '}${fmt(l.next)}</span>`;
     }
-    const meta=[l.org,l.city,l.type].filter(Boolean).map(esc).join(' · ');
+    const meta=[l.role,l.org,l.city,l.type].filter(Boolean).map(esc).join(' · ');
     const ents=Object.entries(shOf(l)).filter(([n])=>!only||n===only);
     const ints=ents.map(([n,o])=>{const x=shLine(n,o);const pts=x.parts.length?x.parts.map(p=>'<span class="pt">'+esc(p)+'</span>').join(' '):'<span class="dim">ללא עדכון</span>';return `<div class="shl">${only?'':'<b>'+esc(n)+'</b> '}${pts}</div>`}).join('');
     const ot=(l.tasks||[]).filter(k=>!k.done&&(!only||!k.show||k.show===only));
     const rt=ot.slice(0,3).map(k=>`<label class="rtk"><input type="checkbox" class="tcb" data-l="${l.id}" data-t="${k.id}"><span>${esc(k.text)}</span>${dueChip(k.due,t)}</label>`).join('')+(ot.length>3?`<div class="meta">ועוד ${ot.length-3} משימות</div>`:'');
     return `<div class="row" data-id="${l.id}" style="--c:${stageOf(l.stage).c}">
-      <div><div class="nm">${esc(l.name||'ללא שם')}</div><div class="meta">${meta}</div>${l.phone?'<div class="meta"><bdi style="white-space:nowrap">'+esc(l.phone)+'</bdi></div>':''}<div class="act" style="margin-top:6px">${chip}</div>${ints}${rt?'<div class="rtks">'+rt+'</div>':''}</div>
+      <div><div class="nm">${esc(l.name||'ללא שם')}${only===undefined?' <span class="cx" aria-hidden="true">▴</span>':''}</div><div class="meta">${meta}</div>${l.phone?'<div class="meta"><bdi style="white-space:nowrap">'+esc(l.phone)+'</bdi></div>':''}<div class="act" style="margin-top:6px">${chip}</div>${ints}${rt?'<div class="rtks">'+rt+'</div>':''}</div>
       <div class="act">
         <select class="sel" data-stage="${l.id}" aria-label="שלב">${STAGES.map(s=>`<option value="${s.k}"${s.k===l.stage?' selected':''}>${esc(s.n)}</option>`).join('')}</select>
         <button class="btn sm" data-done="${l.id}">פניתי היום</button>
@@ -167,8 +212,10 @@ function render(){
     const none=rows.filter(l=>!Object.keys(shOf(l)).length);
     if(none.length)out+=`<h2 class="sec"><span>ללא מופע</span><i>${none.length}</i></h2>`+none.map(l=>rowHtml(l,null)).join('');
     $('#list').innerHTML=out;
+  }else if(view==='partner'){
+    $('#list').innerHTML=partnerHtml(rows,t);
   }else{
-    $('#list').innerHTML=rows.map(l=>rowHtml(l,null)).join('');
+    $('#list').innerHTML=rows.map(l=>expanded.has(l.id)?rowHtml(l,undefined):crowHtml(l)).join('');
   }
   document.documentElement.style.setProperty('--th',$('#tools').offsetHeight+'px');
 }
@@ -272,8 +319,8 @@ function readForm(l){
 }
 
 function showsPanel(){
-  panel('ניהול מופעים',`<p class="sub">הרשימה שמופיעה בכל ליד. הסרת מופע מכאן לא מוחקת אותו מלידים שכבר סומנו עליו.</p>
-  <div id="shList">${shows.map((n,i)=>`<div class="shm"><span>${esc(n)}</span><button class="btn sm danger" data-rmshow="${i}">הסר</button></div>`).join('')||'<div class="sub">אין מופעים</div>'}</div>
+  panel('ניהול מופעים',`<p class="sub">הרשימה שמופיעה בכל ליד. בשדה "שותף" כותבים עם מי המופע, כדי לראות בתצוגה "לפי שותף" את כל המשימות והעדכונים מול אותו שותף. הסרת מופע מכאן לא מוחקת אותו מלידים שכבר סומנו עליו.</p>
+  <div id="shList">${showNames().map(n=>{const i=shows.indexOf(n);return `<div class="shm"><span class="shn">${esc(n)}</span><input class="login pin" data-pshow="${esc(n)}" value="${esc(partners[n]||'')}" placeholder="שותף (אפשר כמה, עם פסיק)" aria-label="שותף למופע ${esc(n)}">${i>=0?`<button class="btn sm danger" data-rmshow="${i}">הסר</button>`:''}</div>`}).join('')||'<div class="sub">אין מופעים</div>'}</div>
   <div class="addsh"><input id="newShowP" class="login" placeholder="שם מופע חדש"><button class="btn pri" id="addShowP" type="button">הוסף</button></div>`,'');
 }
 function addShowName(n){n=(n||'').trim();if(!n||shows.includes(n))return false;shows.push(n);saveShows();return true}
@@ -357,7 +404,7 @@ document.addEventListener('click',e=>{
     if(el)el.scrollIntoView({block:'center'});
     return;
   }
-  if(t.id==='shopen'){showsPanel();return}
+  if(t.id==='shopen'||t.dataset.act==='shows'){showsPanel();return}
   if(t.classList&&t.classList.contains('tog')){
     const el=t.closest('.sh');const c=el.classList.toggle('collapsed');
     if(c)el.querySelector('.sum').textContent=sumText(domSh(el));
@@ -373,6 +420,8 @@ document.addEventListener('click',e=>{
   }
   if(t.dataset.deltask){readForm(editing.l);editing.l.tasks=(editing.l.tasks||[]).filter(k=>k.id!==t.dataset.deltask);editor(editing.l,editing.isNew,true);return}
   if(t.closest('.rtk'))return;
+  {const cr=t.closest('.crow');if(cr){expanded.add(cr.dataset.ex);render();return}
+   if(view==='contact'&&t.closest('.row .nm')){const r=t.closest('.row');expanded.delete(r.dataset.id);render();return}}
   if(t.closest('#seg button')){view=t.closest('#seg button').dataset.v;try{localStorage.setItem('crm.view',view)}catch{}render();return}
   if(t.closest('#status')||t.id==='syncBtn'){App.syncPanel();return}
   if(t.id==='addShowP'){addShowName($('#newShowP').value);showsPanel();return}
@@ -396,6 +445,7 @@ document.addEventListener('click',e=>{
   if(row){const l=leads.find(x=>x.id===row.dataset.id);if(l)editor(l,false)}
 });
 document.addEventListener('change',e=>{
+  if(e.target.dataset&&e.target.dataset.pshow!==undefined){const n=e.target.dataset.pshow,v=e.target.value.trim();if(v)partners[n]=v;else delete partners[n];saveShows();render();return}
   const c=e.target.classList;
   if(c&&c.contains('tcb')){toggleTask(e.target.dataset.l,e.target.dataset.t,e.target.checked);return}
   if(c&&c.contains('etc')){const k=(editing.l.tasks||[]).find(x=>x.id===e.target.dataset.t);if(k){k.done=e.target.checked;k.doneAt=k.done?Date.now():0;e.target.nextElementSibling.classList.toggle('dn',k.done)}return}
@@ -410,8 +460,8 @@ addEventListener('scroll',()=>{const y=scrollY;$('#tools').classList.toggle('stu
 
 /* ---------- אתחול ---------- */
 window.App={
-  getData:()=>({leads:JSON.parse(JSON.stringify(leads)),deleted:Object.assign({},deleted),shows:shows.slice(),showsUpdated}),
-  replaceData:d=>{leads=d.leads;deleted=d.deleted;if(d.showsUpdated>showsUpdated){shows=d.shows;showsUpdated=d.showsUpdated;try{localStorage.setItem(LSS,JSON.stringify(shows));localStorage.setItem(LSU,String(showsUpdated))}catch{}}saveLocal();render()},
+  getData:()=>({leads:JSON.parse(JSON.stringify(leads)),deleted:Object.assign({},deleted),shows:shows.slice(),partners:Object.assign({},partners),showsUpdated}),
+  replaceData:d=>{leads=d.leads;deleted=d.deleted;if(d.showsUpdated>showsUpdated){shows=d.shows;partners=d.partners||partners;showsUpdated=d.showsUpdated;try{localStorage.setItem(LSS,JSON.stringify(shows));localStorage.setItem(LSP,JSON.stringify(partners));localStorage.setItem(LSU,String(showsUpdated))}catch{}}saveLocal();render()},
   onChange:f=>listeners.push(f),
   toast:m=>toast(m,null),
   canSync:()=>true,

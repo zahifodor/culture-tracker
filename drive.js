@@ -92,7 +92,7 @@ const DriveSync = (() => {
     });
     const leads = [...byId.values()].filter(s => !(deleted[s.id] && deleted[s.id] >= (s.updated || 0)));
     const rNewer = (remote.showsUpdated || 0) > (local.showsUpdated || 0);
-    return { leads, deleted, shows: rNewer ? remote.shows : local.shows, showsUpdated: Math.max(remote.showsUpdated || 0, local.showsUpdated || 0) };
+    return { leads, deleted, shows: rNewer ? remote.shows : local.shows, partners: rNewer ? (remote.partners || local.partners || {}) : (local.partners || remote.partners || {}), showsUpdated: Math.max(remote.showsUpdated || 0, local.showsUpdated || 0) };
   }
   async function sync() {
     if (busy || !hasToken()) return;
@@ -107,7 +107,7 @@ const DriveSync = (() => {
         } catch (e) { if (e.message === 'auth') throw e; }
       }
       App.replaceData(merged);
-      const body = JSON.stringify({ app: 'culture-tracker', version: 1, saved: Date.now(), leads: merged.leads, deleted: merged.deleted, shows: merged.shows, showsUpdated: merged.showsUpdated });
+      const body = JSON.stringify({ app: 'culture-tracker', version: 1, saved: Date.now(), leads: merged.leads, deleted: merged.deleted, shows: merged.shows, partners: merged.partners, showsUpdated: merged.showsUpdated });
       await upload(ids[0] || null, body);
       for (const extra of ids.slice(1)) {
         try { await api(`/drive/v3/files/${extra}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) }); } catch {}

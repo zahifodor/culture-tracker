@@ -156,3 +156,27 @@ label.f small{color:var(--mute);font-size:12px}
 .log li{display:flex;gap:8px;align-items:flex-start}
 .log li time{flex:none}
 .lgx{margin-inline-start:auto;flex:none;border:0;background:none;color:var(--mute);font-size:16px;min-width:36px;min-height:36px;cursor:pointer}
+
+/* תצוגת אנשי קשר מכווצת */
+.crow{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-inline-start:6px solid var(--c);border-radius:12px;padding:10px 14px;min-height:60px;cursor:pointer}
+.crow:active{transform:scale(.99)}
+.crow:hover{border-color:var(--accent)}
+.crow .cn{flex:1;min-width:0}
+.crow .nm{font-weight:700;font-size:17px}
+.crow .meta{color:var(--mute);font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbadge{flex:none;background:var(--accent);color:var(--accent-ink);border-radius:99px;padding:2px 11px;font-size:13px;font-weight:700;white-space:nowrap}
+.cx{color:var(--mute);font-size:13px}
+/* תצוגה לפי שותף */
+.psh{margin:10px 0 4px}
+.psh h3{margin:0 0 6px;font-size:16px;color:var(--accent)}
+.psh h3 small{color:var(--mute);font-weight:400;font-size:13px}
+.pl{background:var(--card);border:1px solid var(--line);border-inline-start:5px solid var(--c);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.pln{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer;font-size:16px}
+.pstg{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:1px 9px;color:var(--mute);white-space:nowrap}
+.pls{margin-top:4px}
+.pup{list-style:none;margin:6px 0 0;padding:0;border-top:1px dashed var(--line)}
+.pup li{font-size:14px;padding:4px 0;color:var(--ink)}
+.pup time{color:var(--mute);margin-inline-end:8px;font-size:13px}
+.shm{display:grid;grid-template-columns:1fr auto;gap:6px 8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.shm .shn{font-weight:600}
+.shm .pin{grid-column:1/2}
