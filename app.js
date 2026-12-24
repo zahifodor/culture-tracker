@@ -213,8 +213,8 @@ function partnerGroups(rows,t){
       const K='@'+p;
       const Ik=ideasFor(p);
       qsHtml=`<div class="pqs"><div class="nbox"><div class="nbh">הערות על ${esc(p)}</div>
-        ${Ik.length?`<div class="nbi" data-ideaopen="${esc(p)}" role="button" tabindex="0">${Ik.map(x=>`<div class="pidea${isDoneLine(x.text)?' dn':''}">💡 ${esc(stripTag(x.text,p))}</div>`).join('')}<span class="nbe">✎ עריכת הרעיונות</span></div>`:''}
         <textarea class="pnotes" rows="4" data-k="${esc(K)}" placeholder="הערות חופשיות על ${esc(p)}, נשמר אוטומטית" aria-label="הערות על ${esc(p)}">${esc(sd(K).notes||'')}</textarea>
+        ${Ik.length?`<div class="nbi" data-ideaopen="${esc(p)}" role="button" tabindex="0">${Ik.map(x=>`<div class="pidea${isDoneLine(x.text)?' dn':''}">💡 ${esc(stripTag(x.text,p))}</div>`).join('')}<span class="nbe">✎ עריכת הרעיונות</span></div>`:''}
         <button type="button" class="btn sm" data-ideanew="${esc(p)}">💡 רעיון חדש ל${esc(p)}</button></div></div>`;
     }
     const nm=esc(p||'ללא שותף'),ns=byP.get(p).length;

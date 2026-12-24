@@ -249,3 +249,7 @@ header{align-items:center;margin-bottom:10px}
 .nbe{display:block;font-size:12px;color:var(--warn);margin-top:4px}
 .dlg textarea.pnotes,textarea.pnotes{border:0;border-radius:0;background:transparent;width:100%;min-height:100px;padding:8px 12px;font-size:16px}
 .nbox .btn{margin:0 12px 10px}
+
+.nbi{margin-top:0;border-top:1px solid var(--line)}
+.nbox textarea.pnotes{display:block}
+.nbox .nbi+.btn{margin-top:10px}
