@@ -34,6 +34,13 @@ let sdata=loadS();
 const uid=()=>'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 function sd(n){if(!sdata[n])sdata[n]={u:0,log:[],tasks:[]};if(!sdata[n].qs)sdata[n].qs=[];return sdata[n]}
 function saveSLocal(){try{localStorage.setItem(LSD2,JSON.stringify(sdata))}catch{}}
+function migrateQs(){
+  let ch=false;
+  Object.keys(sdata).forEach(k=>{const d=sdata[k];if(k[0]!=='@'||!d||!Array.isArray(d.qs)||!d.qs.length)return;
+    const lines=d.qs.slice().reverse().map(q=>'• '+q.text+(q.done?(q.answer?' — תשובה: '+q.answer:' (נשאלה)'):' (טרם נשאלה)'));
+    d.notes=((d.notes?d.notes+'\n\n':'')+'שאלות:\n'+lines.join('\n')).trim();d.qs=[];d.u=Date.now();ch=true});
+  if(ch)saveSLocal();return ch;
+}
 function saveS(n){sd(n).u=Date.now();saveSLocal();notify()}
 function ideasStore(){const d=sd('#ideas');if(!d.items)d.items=[];return d.items}
 const splitP=x=>String(x||'').split(/[,،]/).map(y=>y.trim()).filter(Boolean);
@@ -556,11 +563,11 @@ addEventListener('scroll',()=>{const y=scrollY;$('#tools').classList.toggle('stu
 /* ---------- אתחול ---------- */
 window.App={
   getData:()=>({leads:JSON.parse(JSON.stringify(leads)),deleted:Object.assign({},deleted),shows:shows.slice(),partners:Object.assign({},partners),sdata:JSON.parse(JSON.stringify(sdata)),showsUpdated}),
-  replaceData:d=>{if(d.sdata){sdata=d.sdata;saveSLocal()}leads=d.leads;deleted=d.deleted;if(d.showsUpdated>showsUpdated){shows=d.shows;partners=d.partners||partners;showsUpdated=d.showsUpdated;try{localStorage.setItem(LSS,JSON.stringify(shows));localStorage.setItem(LSP,JSON.stringify(partners));localStorage.setItem(LSU,String(showsUpdated))}catch{}}saveLocal();render()},
+  replaceData:d=>{if(d.sdata){sdata=d.sdata;saveSLocal();migrateQs()}leads=d.leads;deleted=d.deleted;if(d.showsUpdated>showsUpdated){shows=d.shows;partners=d.partners||partners;showsUpdated=d.showsUpdated;try{localStorage.setItem(LSS,JSON.stringify(shows));localStorage.setItem(LSP,JSON.stringify(partners));localStorage.setItem(LSU,String(showsUpdated))}catch{}}saveLocal();render()},
   onChange:f=>listeners.push(f),
   toast:m=>toast(m,null),
   canSync:()=>true,
   syncPanel:()=>{panel('סנכרון והגדרות','<h3 style="margin-top:0">Google Drive</h3><div id="syncBox"></div><h3>הצעות מאנשי הקשר</h3><div id="ctBox"></div>','');DriveSync.renderSettings($('#syncBox'));Contacts.renderSettings($('#ctBox'))}
 };
-leads=loadLocal();render();
+leads=loadLocal();migrateQs();render();
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
