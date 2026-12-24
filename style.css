@@ -262,3 +262,20 @@ header{align-items:center;margin-bottom:10px}
 .nbq{padding:6px 12px 10px;margin:0;border-top:1px solid var(--line)}
 .nbox>.btn{margin-top:10px}
 .pqb .pqsel{flex:1;min-width:0;padding:6px 8px}
+
+/* הסרת הפרדות בתוך כרטיס שותף */
+.nbox{border:0;background:transparent;border-radius:0;overflow:visible;padding:0}
+.nbox textarea.pnotes{border:0;border-radius:10px;background:var(--bg);padding:10px 12px;min-height:64px;margin-bottom:8px}
+.nbt,.nbq,.nbi{border:0;padding:0;margin:0;background:transparent}
+.nbi{margin:8px 0 4px;cursor:pointer}
+.nbi .pidea{font-size:16px;font-weight:600;padding:2px 0;border:0}
+.nbq{margin-top:8px}
+.tgl{margin:2px 0 8px}
+.tgn{font-size:16px}
+.tgst{font-weight:400;color:var(--mute);font-size:13px;margin-inline-start:6px}
+.qrow{display:flex;gap:6px;align-items:center}
+.qrow .login{flex:1;min-width:0}
+.qplus{flex:none;min-width:48px;min-height:46px;font-size:22px;line-height:1;padding:0 12px}
+.pqs{border:0;padding-top:4px}
+.pcard{padding-bottom:12px}
+.qa .qrow{margin-bottom:6px}

@@ -157,11 +157,9 @@ function toggleTask(lid,tid,done){
 function tasksEditHtml(l,isNew){
   const t=today(),opts=[...new Set([...shows,...Object.keys(shOf(l))])];
   const list=(l.tasks||[]).map(k=>`<div class="etk"><label><input type="checkbox" class="etc" data-t="${k.id}"${k.done?' checked':''}> <span class="${k.done?'dn':''}">${esc(k.text)}${k.show?' · '+esc(k.show):''}</span></label>${k.due&&!k.done?dueChip(k.due,t):''}<button type="button" class="btn sm danger" data-deltask="${k.id}" aria-label="מחיקה">✕</button></div>`).join('');
-  return `<div class="qa"><h3 style="margin:0 0 6px">הוספה מהירה</h3>
-  <input id="qaText" class="login" placeholder="כתוב כאן, ובחר מה זה: עדכון או משימה">
-  <div class="addtk2"><select id="qaShow" class="login" aria-label="על איזה מופע"><option value="">כל המופעים</option>${opts.map(n=>`<option>${esc(n)}</option>`).join('')}</select><input id="qaDue" type="date" class="login" aria-label="תאריך ליעד (למשימה)"></div>
-  <div class="qab"><button type="button" class="btn pri" id="qaTask">☐ הוסף למה לעשות</button>${isNew?'':'<button type="button" class="btn" id="qaLog">📝 רשום במה קרה</button>'}</div></div>
-  <h3 style="margin:14px 0 4px">מה לעשות <small class="sub">משימות</small></h3><div id="tkBox">${list||'<div class="sub">אין משימות</div>'}</div>`;
+  return `<div class="qa"><div class="qrow"><input id="qaText" class="login" placeholder="משימה חדשה" aria-label="משימה חדשה"><button type="button" class="btn pri qplus" id="qaTask" aria-label="הוספת משימה">+</button></div>
+  <div class="addtk2"><select id="qaShow" class="login" aria-label="על איזה מופע"><option value="">כל המופעים</option>${opts.map(n=>`<option>${esc(n)}</option>`).join('')}</select><input id="qaDue" type="date" class="login" aria-label="תאריך ליעד"></div></div>
+  <h3 style="margin:12px 0 4px">משימות</h3><div id="tkBox">${list||'<div class="sub">אין משימות</div>'}</div>`;
 }
 
 function partnerBox(){
@@ -179,30 +177,32 @@ function partnerGroups(rows,t){
   let out=anyP?'':`<div class="empty"><b>עדיין לא הוגדרו שותפים</b>כתוב למעלה ליד כל מופע את שם השותף, והמופעים יתקבצו כאן.</div>`;
   order.forEach(p=>{
     const key='p:'+p,open=expandedP.has(key);
-    const seenT=new Set(),leadSet=new Set(),multi=byP.get(p).length>1;let openN=0;
+    const seenT=new Set(),leadSet=new Set(),pshows=byP.get(p),multi=pshows.length>1;let openN=0;
+    const words=p.split(/\s+/).filter(w=>w.length>=3);
+    const mine=k=>k.show?pshows.includes(k.show):(words.length&&words.some(w=>k.text.includes(w)));
     const lg=new Map(),sg=[];
-    byP.get(p).forEach(n=>{
-      const mem=rows.filter(l=>shOf(l)[n]||(l.tasks||[]).some(k=>!k.done&&k.show===n));
+    pshows.forEach(n=>{
       const sT=(sd(n).tasks||[]).filter(k=>!k.done);openN+=sT.length;if(sT.length)sg.push({n,tasks:sT});
-      mem.forEach(l=>{
-        leadSet.add(l.id);
-        const tk=(l.tasks||[]).filter(k=>!k.done&&(k.show===n||!k.show)).filter(k=>{if(seenT.has(k.id))return false;seenT.add(k.id);return true});
-        openN+=tk.length;
-        if(tk.length){if(!lg.has(l.id))lg.set(l.id,{l,tks:[]});lg.get(l.id).tks.push(...tk)}
-      });
+    });
+    rows.forEach(l=>{
+      const sh=shOf(l),mn=pshows.filter(n=>sh[n]);
+      const tk=(l.tasks||[]).filter(k=>!k.done&&mine(k)).filter(k=>{if(seenT.has(k.id))return false;seenT.add(k.id);return true});
+      if(!mn.length&&!tk.length)return;
+      leadSet.add(l.id);openN+=tk.length;
+      const st=mn.map(n=>{const x=shLine(n,sh[n]);return x.parts.length?(multi?n+': ':'')+x.parts.join(' · '):''}).filter(Boolean).join(' | ');
+      lg.set(l.id,{l,tks:tk,st});
     });
     let qsHtml='';
     if(open){
-      const K='@'+p,Ik=p?ideasFor(p):[],shn=byP.get(p);
+      const K='@'+p,Ik=p?ideasFor(p):[];
       const tag=k=>multi&&k.show?`<small class="tgs">${esc(k.show)}</small>`:'';
-      const tasksHtml=[...lg.values()].map(({l,tks})=>`<div class="tgl"><div class="tgn" data-openlead="${l.id}">${esc(l.name||'ללא שם')}</div>${tks.map(k=>`<label class="rtk"><input type="checkbox" class="tcb" data-l="${l.id}" data-t="${k.id}"><span>${esc(k.text)}</span>${tag(k)}${dueChip(k.due,t)}</label>`).join('')}</div>`).join('')+
+      const tasksHtml=[...lg.values()].map(({l,tks,st})=>`<div class="tgl"><div class="tgn" data-openlead="${l.id}">${esc(l.name||'ללא שם')}${st?` <small class="tgst">${esc(st)}</small>`:''}</div>${tks.map(k=>`<label class="rtk"><input type="checkbox" class="tcb" data-l="${l.id}" data-t="${k.id}"><span>${esc(k.text)}</span>${tag(k)}${dueChip(k.due,t)}</label>`).join('')}</div>`).join('')+
         sg.map(({n,tasks})=>`<div class="tgl"><div class="tgn">כללי${multi?' · '+esc(n):''}</div>${tasks.map(k=>`<label class="rtk"><input type="checkbox" class="tcb" data-s="${esc(n)}" data-t="${k.id}"><span>${esc(k.text)}</span>${dueChip(k.due,t)}<button type="button" class="lgx" data-dst="${k.id}" data-s="${esc(n)}" aria-label="מחיקת משימה">✕</button></label>`).join('')}</div>`).join('');
       qsHtml=`<div class="pqs"><div class="nbox">
-        ${p?`<textarea class="pnotes" rows="3" data-k="${esc(K)}" placeholder="הערות לפגישה עם ${esc(p)}" aria-label="הערות על ${esc(p)}">${esc(sd(K).notes||'')}</textarea>`:''}
-        ${tasksHtml?`<div class="nbt">${tasksHtml}</div>`:''}
-        <div class="pq nbq"><input class="login pqi" data-qin="${esc(shn[0])}" placeholder="משימה חדשה" aria-label="משימה חדשה"><div class="pqb">${shn.length>1?`<select class="login pqsel" aria-label="למופע">${shn.map(x=>`<option>${esc(x)}</option>`).join('')}</select>`:''}<input type="date" class="login pqd" hidden aria-label="תאריך ליעד"><button type="button" class="btn sm" data-togd aria-label="תאריך ליעד">📅</button><button type="button" class="btn sm pri" data-qadd="task">☐ משימה</button></div></div>
-        ${Ik.length?`<div class="nbi" data-ideaopen="${esc(p)}" role="button" tabindex="0">${Ik.map(x=>`<div class="pidea${isDoneLine(x.text)?' dn':''}">💡 ${esc(stripTag(x.text,p))}</div>`).join('')}<span class="nbe">✎ עריכת הרעיונות</span></div>`:''}
-        ${p?`<button type="button" class="btn sm" data-ideanew="${esc(p)}">💡 רעיון חדש</button>`:''}</div></div>`;
+        ${p?`<textarea class="pnotes" rows="2" data-k="${esc(K)}" placeholder="הערות לפגישה עם ${esc(p)}" aria-label="הערות על ${esc(p)}">${esc(sd(K).notes||'')}</textarea>`:''}
+        ${tasksHtml}
+        ${Ik.length?`<div class="nbi" data-ideaopen="${esc(p)}" role="button" tabindex="0">${Ik.map(x=>`<div class="pidea${isDoneLine(x.text)?' dn':''}">💡 ${esc(stripTag(x.text,p))}</div>`).join('')}</div>`:''}
+        <div class="pq nbq"><div class="qrow"><input class="login pqi" data-qin="${esc(pshows[0])}" placeholder="משימה חדשה" aria-label="משימה חדשה"><button type="button" class="btn pri qplus" data-qadd="task" aria-label="הוספת משימה">+</button>${p?`<button type="button" class="btn qplus" data-ideanew="${esc(p)}" aria-label="רעיון חדש" title="רעיון חדש">💡</button>`:''}</div>${multi?`<div class="pqb"><select class="login pqsel" aria-label="למופע">${pshows.map(x=>`<option>${esc(x)}</option>`).join('')}</select><input type="date" class="login pqd" aria-label="תאריך ליעד"></div>`:`<input type="date" class="login pqd" hidden>`}</div></div></div>`;
     }
     const nm=esc(p||'ללא שותף'),ns=byP.get(p).length;
     const badge=openN?`<span class="tbadge">${openN===1?'משימה אחת':openN+' משימות'}</span>`:'';
@@ -349,9 +349,7 @@ function editor(l,isNew,keep){
     <div class="full"><h3 style="margin:6px 0">מופעים ושיחות</h3><div id="shBox">${showsHtml(l)}</div>
       <div class="addsh"><input id="newShow" class="login" placeholder="מופע חדש, למשל: ערב שירי נעמי שמר"><button class="btn" id="addShow" type="button">הוסף מופע</button></div></div>
     <div class="full">${tasksEditHtml(l,isNew)}</div>
-    ${isNew?'':`<div class="full"><h3 style="margin:14px 0 4px">מה קרה <small class="sub">יומן</small></h3>
-    <ul class="log" id="logUl">${(l.log||[]).map((e,i)=>`<li><time>${new Date(e.t).toLocaleDateString('he-IL')}</time><span>${e.show?'<b class="lgs">'+esc(e.show)+'</b> ':''}${esc(e.text)}</span><button type="button" class="lgx" data-dellog="${i}" aria-label="מחיקת רישום">✕</button></li>`).join('')||'<li style="color:var(--mute)">אין רישומים עדיין</li>'}</ul></div>`}
-    <label class="f full">מידע קבוע <small>(רקע על איש הקשר, לא יומן. שורה שמתחילה ב- - הופכת למשימה)</small><textarea id="f-notes" rows="3">${esc(l.notes)}</textarea></label>
+    <label class="f full">הערות <small>(שורה שמתחילה ב- - הופכת למשימה)</small><textarea id="f-notes" rows="3">${esc(l.notes)}</textarea></label>
   </div>
   ${isNew?'':`<h3>תבניות הודעה</h3>
   ${tpl.map((p,i)=>`<div><b style="font-size:13px">${esc(p.t)}</b><div class="tpl">${esc(p.x)}</div><button class="btn sm" data-copy="${i}">העתק</button></div>`).join('')}`}
@@ -553,7 +551,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape')closeOv();
   if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('pqi')){e.preventDefault();const b=e.target.closest('.pq').querySelector('[data-qadd=log]');if(b)b.click()}
   if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('qsin')){e.preventDefault();const b=e.target.closest('.pq').querySelector('[data-qsadd]');if(b)b.click()}
-  if(e.key==='Enter'&&e.target.id==='qaText'&&!$('#qaLog')){e.preventDefault();$('#qaTask').click()}
+  if(e.key==='Enter'&&e.target.id==='qaText'){e.preventDefault();$('#qaTask').click()}
 });
 $('#q').addEventListener('input',render);
 addEventListener('scroll',()=>{const y=scrollY;$('#tools').classList.toggle('stuck',y>90);$('#up').classList.toggle('on',y>500)},{passive:true});
