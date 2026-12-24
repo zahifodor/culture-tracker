@@ -545,7 +545,7 @@ document.addEventListener('toggle',e=>{if(e.target.id==='pbox'){pboxOpen=e.targe
   if(e.target.classList&&e.target.classList.contains('pld')){if(e.target.open)ldOpen.add(e.target.dataset.sh);else ldOpen.delete(e.target.dataset.sh)}},true);
 document.addEventListener('input',e=>{
   const c=e.target.classList;
-  if(c&&c.contains('pnotes')){const k=e.target.dataset.k,d=sd(k);d.notes=e.target.value;d.u=Date.now();clearTimeout(pnT);pnT=setTimeout(()=>saveS(k),600)}
+  if(c&&c.contains('pnotes')){autosize(e.target);const k=e.target.dataset.k,d=sd(k);d.notes=e.target.value;d.u=Date.now();clearTimeout(pnT);pnT=setTimeout(()=>saveS(k),600)}
   if(e.target.id==='ideaNote'){sd('#ideas').u=Date.now();sd('#ideas').note=e.target.value;clearTimeout(ideaT);ideaT=setTimeout(()=>{ideaT=0;saveS('#ideas');renderIdeasBadge()},500)}});
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape')closeOv();
@@ -558,6 +558,10 @@ addEventListener('scroll',()=>{const y=scrollY;$('#tools').classList.toggle('stu
 
 /* ---------- אתחול ---------- */
 let deferR=false,pnT=0;
+function autosize(el){el.style.height='auto';el.style.height=Math.max(el.scrollHeight+2,84)+'px'}
+function autosizeAll(){document.querySelectorAll('textarea.pnotes').forEach(autosize)}
+new MutationObserver(()=>requestAnimationFrame(autosizeAll)).observe(document.getElementById('list'),{childList:true,subtree:true});
+window.addEventListener('resize',autosizeAll);
 function softRender(){const a=document.activeElement;if(a&&a.matches&&a.matches('#list textarea,#list input:not([type=checkbox]):not([type=date])')){deferR=true;return}render()}
 document.addEventListener('focusout',()=>{if(deferR){deferR=false;setTimeout(render,80)}});
 window.App={

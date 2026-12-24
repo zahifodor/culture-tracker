@@ -279,3 +279,8 @@ header{align-items:center;margin-bottom:10px}
 .pqs{border:0;padding-top:4px}
 .pcard{padding-bottom:12px}
 .qa .qrow{margin-bottom:6px}
+
+/* הערות בגובה תוכן, תיבות סימון קטנות, בלי רקע אפור */
+.nbox textarea.pnotes,.dlg textarea.pnotes{background:transparent;border:0;border-radius:0;padding:4px 0;min-height:84px;resize:none;overflow:hidden;line-height:1.55;margin-bottom:6px}
+.tcb,.etc{width:20px;height:20px;margin:3px 0 0}
+.tgl .tcb{width:20px;height:20px}
