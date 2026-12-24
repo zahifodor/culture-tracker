@@ -189,15 +189,11 @@ function partnerGroups(rows,t){
     });
     let qsHtml='';
     if(open&&p){
-      const K='@'+p,Q=sd(K).qs,oq=Q.filter(q=>!q.done),dq=Q.filter(q=>q.done);
-      qsHtml=`<div class="pqs"><h3>שאלות ל${esc(p)} <small>${oq.length?oq.length+' פתוחות':''}</small></h3>
-        <div class="pq"><input class="login qsin" data-qin="${esc(K)}" placeholder="שאלה לשאול בשיחה הבאה" aria-label="שאלה חדשה"><div class="pqb"><button type="button" class="btn sm pri" data-qsadd="${esc(K)}">+ הוסף שאלה</button></div></div>
-        ${oq.length?`<div class="rtks">${oq.map(q=>`<label class="rtk"><input type="checkbox" class="qck" data-k="${esc(K)}" data-id="${q.id}"><span>${esc(q.text)}</span><button type="button" class="lgx" data-dqs="${q.id}" data-k="${esc(K)}" aria-label="מחיקת שאלה">✕</button></label>`).join('')}</div>`:'<div class="sub">אין שאלות פתוחות</div>'}
-        ${dq.length?`<details class="pans"><summary>נשאלו ונענו (${dq.length})</summary>${dq.map(q=>`<div class="pa"><label class="rtk"><input type="checkbox" class="qck" data-k="${esc(K)}" data-id="${q.id}" checked><span>${esc(q.text)}</span><button type="button" class="lgx" data-dqs="${q.id}" data-k="${esc(K)}" aria-label="מחיקת שאלה">✕</button></label><input class="login qans" data-k="${esc(K)}" data-id="${q.id}" value="${esc(q.answer||'')}" placeholder="התשובה של ${esc(p)}"></div>`).join('')}</details>`:''}
-        <div class="pjh">רעיונות לשיחה${ideasStore().filter(i=>i.partner===p&&!i.done).length?' ('+ideasStore().filter(i=>i.partner===p&&!i.done).length+')':''}</div>
+      const K='@'+p,nIdeas=ideasStore().filter(i=>i.partner===p&&!i.done).length;
+      qsHtml=`<div class="pqs"><h3>הערות על ${esc(p)}</h3><textarea class="login pnotes" rows="4" data-k="${esc(K)}" placeholder="הערות חופשיות על השותף, נשמר אוטומטית" aria-label="הערות על ${esc(p)}">${esc(sd(K).notes||'')}</textarea>
+        <div class="pjh">רעיונות לשיחה${nIdeas?' ('+nIdeas+')':''}</div>
         <div class="pq"><input class="login idin" data-qin="${esc(p)}" placeholder="רעיון לדבר עליו עם ${esc(p)}" aria-label="רעיון חדש"><div class="pqb"><button type="button" class="btn sm" data-ideaadd="${esc(p)}">+ הוסף רעיון</button></div></div>
-        ${ideasStore().filter(i=>i.partner===p).map(i=>`<label class="rtk"><input type="checkbox" class="idc" data-id="${i.id}"${i.done?' checked':''}><span class="${i.done?'dn':''}">${esc(i.text)}</span><button type="button" class="lgx" data-didea="${i.id}" aria-label="מחיקת רעיון">✕</button></label>`).join('')}
-        <div class="pjh">הערות על ${esc(p)}</div><textarea class="login pnotes" rows="3" data-k="${esc(K)}" placeholder="הערות חופשיות על השותף, נשמר אוטומטית" aria-label="הערות על ${esc(p)}">${esc(sd(K).notes||'')}</textarea></div>`;
+        ${ideasStore().filter(i=>i.partner===p).map(i=>`<label class="rtk"><input type="checkbox" class="idc" data-id="${i.id}"${i.done?' checked':''}><span class="${i.done?'dn':''}">${esc(i.text)}</span><button type="button" class="lgx" data-didea="${i.id}" aria-label="מחיקת רעיון">✕</button></label>`).join('')}</div>`;
     }
     const nm=esc(p||'ללא שותף'),ns=byP.get(p).length;
     const badge=openN?`<span class="tbadge">${openN===1?'משימה אחת':openN+' משימות'}</span>`:'';
