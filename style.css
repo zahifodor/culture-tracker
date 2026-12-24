@@ -310,3 +310,11 @@ header{align-items:center;margin-bottom:10px}
 .sec.dragging{position:relative;z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.18);background:var(--card);opacity:.95}
 .sec.ins{box-shadow:0 -3px 0 var(--accent)}
 .sec.insb{box-shadow:0 3px 0 var(--accent)}
+
+/* ידית גרירה קטנה */
+.sec{position:relative;display:block}
+.sec .dh{position:absolute;left:2px;top:8px;width:22px;height:22px;min-width:0;min-height:0;padding:0;border:1px solid var(--line);border-radius:5px;background:var(--bg);opacity:.35;touch-action:none;cursor:grab;z-index:2}
+@media (hover:hover){.sec .dh{opacity:0}.sec:hover .dh,.sec .dh:focus-visible,.sec.dragging .dh{opacity:.9}}
+.sec.rm{background:none;padding:0;margin:0}
+.sec .dh{background:linear-gradient(var(--mute),var(--mute)) center 7px/10px 2px no-repeat,linear-gradient(var(--mute),var(--mute)) center 11px/10px 2px no-repeat,linear-gradient(var(--mute),var(--mute)) center 15px/10px 2px no-repeat,var(--bg)}
+.sec .secb{padding-left:30px}
