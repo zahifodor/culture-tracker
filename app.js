@@ -198,11 +198,17 @@ function partnerGroups(rows,t){
       const tag=k=>multi&&k.show?`<small class="tgs">${esc(k.show)}</small>`:'';
       const tasksHtml=[...lg.values()].map(({l,tks,st,mn})=>`<div class="tgl"><div class="tgn" data-openlead="${l.id}">${esc(l.name||'ללא שם')}${st?` <small class="tgst">${esc(st)}</small>`:''}${mn&&mn.length?` <small class="tgsh">(${esc(mn.join(', '))})</small>`:''}</div>${tks.map(k=>`<label class="rtk"><input type="checkbox" class="tcb" data-l="${l.id}" data-t="${k.id}"><span>${esc(k.text)}</span>${tag(k)}${dueChip(k.due,t)}</label>`).join('')}</div>`).join('')+
         sg.map(({n,tasks})=>`<div class="tgl"><div class="tgn">כללי${multi?' · '+esc(n):''}</div>${tasks.map(k=>`<label class="rtk"><input type="checkbox" class="tcb" data-s="${esc(n)}" data-t="${k.id}"><span>${esc(k.text)}</span>${dueChip(k.due,t)}<button type="button" class="lgx" data-dst="${k.id}" data-s="${esc(n)}" aria-label="מחיקת משימה">✕</button></label>`).join('')}</div>`).join('');
+      const secs={
+        notes:p?`<textarea class="pnotes" rows="2" data-k="${esc(K)}" placeholder="הערות לפגישה עם ${esc(p)}" aria-label="הערות על ${esc(p)}">${esc(sd(K).notes||'')}</textarea>`:'',
+        tasks:tasksHtml,
+        ideas:Ik.length?`<div class="nbi" data-ideaopen="${esc(p)}" role="button" tabindex="0">${Ik.map(x=>`<div class="pidea${isDoneLine(x.text)?' dn':''}">💡 ${esc(stripTag(x.text,p))}</div>`).join('')}</div>`:''};
+      const base=['notes','tasks','ideas'],sv=(sd(K).order||[]).filter(x=>base.includes(x));
+      const ord=[...sv,...base.filter(x=>!sv.includes(x))].filter(x=>secs[x]);
+      const rm=reorderP===p;
+      const secHtml=ord.map((x,i)=>`<div class="sec${rm?' rm':''}">${rm?`<div class="mvb"><button type="button" class="btn mv" data-mv="-1" data-sec="${x}" data-k="${esc(K)}" ${i===0?'disabled':''} aria-label="הזז למעלה">▲</button><button type="button" class="btn mv" data-mv="1" data-sec="${x}" data-k="${esc(K)}" ${i===ord.length-1?'disabled':''} aria-label="הזז למטה">▼</button></div>`:''}<div class="secb">${secs[x]}</div></div>`).join('');
       qsHtml=`<div class="pqs"><div class="nbox">
-        ${p?`<textarea class="pnotes" rows="2" data-k="${esc(K)}" placeholder="הערות לפגישה עם ${esc(p)}" aria-label="הערות על ${esc(p)}">${esc(sd(K).notes||'')}</textarea>`:''}
-        ${tasksHtml}
-        ${Ik.length?`<div class="nbi" data-ideaopen="${esc(p)}" role="button" tabindex="0">${Ik.map(x=>`<div class="pidea${isDoneLine(x.text)?' dn':''}">💡 ${esc(stripTag(x.text,p))}</div>`).join('')}</div>`:''}
-        <div class="pq nbq"><div class="qrow"><input class="login pqi" data-qin="${esc(pshows[0])}" placeholder="משימה חדשה" aria-label="משימה חדשה"><button type="button" class="btn pri qplus" data-qadd="task" aria-label="הוספת משימה">+</button>${p?`<button type="button" class="btn qplus" data-ideanew="${esc(p)}" aria-label="רעיון חדש" title="רעיון חדש">💡</button>`:''}</div>${multi?`<div class="pqb"><select class="login pqsel" aria-label="למופע">${pshows.map(x=>`<option>${esc(x)}</option>`).join('')}</select><input type="date" class="login pqd" aria-label="תאריך ליעד"></div>`:`<input type="date" class="login pqd" hidden>`}</div></div></div>`;
+        ${secHtml}
+        <div class="pq nbq"><div class="qrow"><input class="login pqi" data-qin="${esc(pshows[0])}" placeholder="משימה חדשה" aria-label="משימה חדשה"><button type="button" class="btn pri qplus" data-qadd="task" aria-label="הוספת משימה">+</button>${p?`<button type="button" class="btn qplus" data-ideanew="${esc(p)}" aria-label="רעיון חדש" title="רעיון חדש">💡</button>`:''}<button type="button" class="btn qplus${rm?' on':''}" data-reord="${esc(p)}" aria-label="שינוי סדר החלקים" title="שינוי סדר החלקים">⇅</button></div>${multi?`<div class="pqb"><select class="login pqsel" aria-label="למופע">${pshows.map(x=>`<option>${esc(x)}</option>`).join('')}</select><input type="date" class="login pqd" aria-label="תאריך ליעד"></div>`:`<input type="date" class="login pqd" hidden>`}</div></div></div>`;
     }
     const nm=esc(p||'ללא שותף'),ns=byP.get(p).length;
     const badge=openN?`<span class="tbadge">${openN===1?'משימה אחת':openN+' משימות'}</span>`:'';
@@ -473,6 +479,8 @@ document.addEventListener('click',e=>{
     t.textContent=c?'פתיחה ▾':'צמצום ▴';return;
   }
   {const xp=t.closest('[data-xp]');if(xp){const k=xp.dataset.xp;if(expandedP.has(k))expandedP.delete(k);else expandedP.add(k);render();if(expandedP.has(k)){const el=[...document.querySelectorAll('.pch')].find(x=>x.dataset.xp===k);if(el)el.scrollIntoView({block:'start'})}return}}
+  if(t.dataset.reord!==undefined){const p=t.dataset.reord;reorderP=reorderP===p?null:p;render();return}
+  if(t.dataset.mv){const k=t.dataset.k,d=sd(k),base=['notes','tasks','ideas'],sv=(d.order||[]).filter(x=>base.includes(x)),o=[...sv,...base.filter(x=>!sv.includes(x))],i=o.indexOf(t.dataset.sec),j=i+Number(t.dataset.mv);if(i>=0&&j>=0&&j<o.length){[o[i],o[j]]=[o[j],o[i]];d.order=o;saveS(k);render()}return}
   if(t.dataset.act==='pclose'){const b=$('#pbox');if(b)b.open=false;return}
   {const q=t.closest('[data-qadd]');if(q){const box=q.closest('.pq'),inp=box.querySelector('.pqi'),sel=box.querySelector('.pqsel'),n=sel?sel.value:inp.dataset.qin,v=inp.value.trim();if(!v){inp.focus();return}
     const d=sd(n);
@@ -558,6 +566,7 @@ addEventListener('scroll',()=>{const y=scrollY;$('#tools').classList.toggle('stu
 
 /* ---------- אתחול ---------- */
 let deferR=false,pnT=0;
+let reorderP=null;
 function autosize(el){el.style.height='auto';el.style.height=Math.max(el.scrollHeight+2,84)+'px'}
 function autosizeAll(){document.querySelectorAll('textarea.pnotes').forEach(autosize)}
 new MutationObserver(()=>requestAnimationFrame(autosizeAll)).observe(document.getElementById('list'),{childList:true,subtree:true});

@@ -291,3 +291,17 @@ header{align-items:center;margin-bottom:10px}
 .nbox .tgl,.nbox .nbi,.nbox .nbq{border-top:1px solid #eef1f3;margin:0;padding:10px 0}
 .nbox textarea.pnotes+.tgl{border-top:0}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .nbox textarea.pnotes,:root:not([data-theme="light"]) .nbox .tgl,:root:not([data-theme="light"]) .nbox .nbi,:root:not([data-theme="light"]) .nbox .nbq{border-color:#222e38}}
+
+/* סדר חלקים */
+.sec{display:flex;gap:8px;align-items:stretch;border-top:1px solid #eef1f3}
+.sec:first-child{border-top:0}
+.secb{flex:1;min-width:0}
+.sec .tgl,.sec .nbi{border-top:0}
+.nbox .sec textarea.pnotes{border-bottom:0}
+.sec.rm{background:#f7f9fa;border-radius:8px;margin:4px 0;padding:0 6px}
+.mvb{display:flex;flex-direction:column;justify-content:center;gap:4px}
+.mv{min-width:40px;min-height:36px;padding:0;font-size:14px}
+.qplus.on{background:var(--accent);color:var(--accent-ink)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .sec{border-color:#222e38}:root:not([data-theme="light"]) .sec.rm{background:#1d2933}}
+.qrow .pqi{flex:1 1 auto;width:auto;min-width:0}
+.qrow .qplus{min-width:44px;padding:0 8px}
