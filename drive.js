@@ -7,7 +7,7 @@ const DriveSync = (() => {
   const K = { on: 'crm.drive.on', last: 'crm.drive.last', tok: 'crm.drive.tok', email: 'crm.drive.email' };
   let saved = {}; try { saved = JSON.parse(localStorage.getItem(K.tok)) || {}; } catch {}
   let token = saved.t || null, tokenExp = saved.e || 0, tokenClient = null, pendingResolve = null, pendingReject = null;
-  let busy = false, pushTimer = 0, lastErr = '', listening = false;
+  let busy = false, pushTimer = 0, lastErr = '', listening = false, dirty = true, again = false, lastSilent = 0;
   const enabled = () => localStorage.getItem(K.on) === '1';
   const configured = () => !!CLIENT_ID;
   const hasToken = () => token && Date.now() < tokenExp - 60000;
@@ -19,7 +19,7 @@ const DriveSync = (() => {
       s.onload = () => res(); s.onerror = () => rej(new Error('gis')); document.head.appendChild(s);
     });
   }
-  function listen() { if (listening) return; listening = true; App.onChange(() => schedulePush()); }
+  function listen() { if (listening) return; listening = true; App.onChange(() => { dirty = true; schedulePush(); }); }
   async function init() {
     refreshBadge();
     if (!configured()) return;
@@ -61,7 +61,7 @@ const DriveSync = (() => {
   document.addEventListener('pointerup', () => {
     if (!enabled() || hasToken() || !tokenClient || !navigator.onLine) return;
     if (document.getElementById('ov').classList.contains('on')) return;
-    if (Date.now() - lastAuto < 5 * 60000) return;
+    if (Date.now() - lastAuto < 60000) return;
     lastAuto = Date.now();
     connect(false).then(sync).catch(() => {});
   }, true);
@@ -96,9 +96,25 @@ const DriveSync = (() => {
     new Set([...Object.keys(sa), ...Object.keys(sb)]).forEach(k => { const a = sa[k], b = sb[k]; sdata[k] = !a ? b : !b ? a : ((b.u || 0) > (a.u || 0) ? b : a); });
     return { leads, deleted, sdata, shows: rNewer ? remote.shows : local.shows, partners: rNewer ? (remote.partners || local.partners || {}) : (local.partners || remote.partners || {}), showsUpdated: Math.max(remote.showsUpdated || 0, local.showsUpdated || 0) };
   }
+  // חידוש שקט של ההרשאה (בלי לחיצה), כדי שהסנכרון ימשיך לבד גם אחרי שעה
+  function trySilent() {
+    if (!enabled() || !tokenClient || !navigator.onLine) return Promise.resolve(false);
+    if (Date.now() - lastSilent < 90000) return Promise.resolve(hasToken());
+    lastSilent = Date.now();
+    return new Promise(res => {
+      const t = setTimeout(() => res(hasToken()), 12000);
+      pendingResolve = () => { clearTimeout(t); res(true); };
+      pendingReject = () => { clearTimeout(t); res(false); };
+      try {
+        const hint = localStorage.getItem(K.email);
+        tokenClient.requestAccessToken(Object.assign({ prompt: '' }, hint ? { login_hint: hint } : {}));
+      } catch { clearTimeout(t); res(false); }
+    });
+  }
   async function sync() {
-    if (busy || !hasToken()) return;
-    busy = true; lastErr = ''; refreshBadge();
+    if (busy) { again = true; return; }
+    if (!hasToken() || Date.now() > tokenExp - 300000) { busy = true; refreshBadge(); await trySilent(); busy = false; if (!hasToken()) { refreshBadge(); return; } }
+    busy = true; again = false; lastErr = ''; refreshBadge();
     try {
       const ids = await listFiles();
       let merged = App.getData();
@@ -110,20 +126,26 @@ const DriveSync = (() => {
       }
       App.replaceData(merged);
       const body = JSON.stringify({ app: 'culture-tracker', version: 1, saved: Date.now(), leads: merged.leads, deleted: merged.deleted, shows: merged.shows, partners: merged.partners, sdata: merged.sdata, showsUpdated: merged.showsUpdated });
-      await upload(ids[0] || null, body);
+      if (dirty || !ids.length) { dirty = false; await upload(ids[0] || null, body); }
       for (const extra of ids.slice(1)) {
         try { await api(`/drive/v3/files/${extra}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) }); } catch {}
       }
       localStorage.setItem(K.last, Date.now());
     } catch (e) { lastErr = e.message === 'auth' ? 'צריך להתחבר מחדש' : 'הסנכרון נכשל, ננסה שוב'; }
     busy = false; refreshBadge();
+    if (again) { again = false; setTimeout(sync, 300); }
   }
-  function pull() { if (enabled() && hasToken() && App.canSync()) sync(); }
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pull(); });
-  setInterval(pull, 60000);
+  function pull() { if (enabled() && App.canSync() && navigator.onLine) sync(); }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') pull();
+    else if (pushTimer) { clearTimeout(pushTimer); pushTimer = 0; sync(); }
+  });
+  window.addEventListener('online', pull);
+  window.addEventListener('focus', pull);
+  setInterval(() => { if (document.visibilityState === 'visible') pull(); }, 20000);
   function schedulePush() {
-    if (!enabled() || !hasToken()) { refreshBadge(); return; }
-    clearTimeout(pushTimer); pushTimer = setTimeout(sync, 4000);
+    if (!enabled()) { refreshBadge(); return; }
+    clearTimeout(pushTimer); pushTimer = setTimeout(() => { pushTimer = 0; sync(); }, 1200);
   }
   function ago(t) {
     if (!t) return 'עוד לא סונכרן';
