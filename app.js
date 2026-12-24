@@ -192,7 +192,8 @@ function partnerGroups(rows,t){
       qsHtml=`<div class="pqs"><h3>שאלות ל${esc(p)} <small>${oq.length?oq.length+' פתוחות':''}</small></h3>
         <div class="pq"><input class="login qsin" data-qin="${esc(K)}" placeholder="שאלה לשאול בשיחה הבאה" aria-label="שאלה חדשה"><div class="pqb"><button type="button" class="btn sm pri" data-qsadd="${esc(K)}">+ הוסף שאלה</button></div></div>
         ${oq.length?`<div class="rtks">${oq.map(q=>`<label class="rtk"><input type="checkbox" class="qck" data-k="${esc(K)}" data-id="${q.id}"><span>${esc(q.text)}</span><button type="button" class="lgx" data-dqs="${q.id}" data-k="${esc(K)}" aria-label="מחיקת שאלה">✕</button></label>`).join('')}</div>`:'<div class="sub">אין שאלות פתוחות</div>'}
-        ${dq.length?`<details class="pans"><summary>נשאלו ונענו (${dq.length})</summary>${dq.map(q=>`<div class="pa"><label class="rtk"><input type="checkbox" class="qck" data-k="${esc(K)}" data-id="${q.id}" checked><span>${esc(q.text)}</span><button type="button" class="lgx" data-dqs="${q.id}" data-k="${esc(K)}" aria-label="מחיקת שאלה">✕</button></label><input class="login qans" data-k="${esc(K)}" data-id="${q.id}" value="${esc(q.answer||'')}" placeholder="התשובה של ${esc(p)}"></div>`).join('')}</details>`:''}</div>`;
+        ${dq.length?`<details class="pans"><summary>נשאלו ונענו (${dq.length})</summary>${dq.map(q=>`<div class="pa"><label class="rtk"><input type="checkbox" class="qck" data-k="${esc(K)}" data-id="${q.id}" checked><span>${esc(q.text)}</span><button type="button" class="lgx" data-dqs="${q.id}" data-k="${esc(K)}" aria-label="מחיקת שאלה">✕</button></label><input class="login qans" data-k="${esc(K)}" data-id="${q.id}" value="${esc(q.answer||'')}" placeholder="התשובה של ${esc(p)}"></div>`).join('')}</details>`:''}
+        <div class="pjh">הערות על ${esc(p)}</div><textarea class="login pnotes" rows="3" data-k="${esc(K)}" placeholder="הערות חופשיות על השותף, נשמר אוטומטית" aria-label="הערות על ${esc(p)}">${esc(sd(K).notes||'')}</textarea></div>`;
     }
     const nm=esc(p||'ללא שותף'),ns=byP.get(p).length;
     const badge=openN?`<span class="tbadge">${openN===1?'משימה אחת':openN+' משימות'}</span>`:'';
@@ -509,6 +510,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{
   if(e.target.dataset&&e.target.dataset.pshow!==undefined){const n=e.target.dataset.pshow,v=e.target.value.trim();if(v)partners[n]=v;else delete partners[n];saveShows();if(!e.target.closest('#pbox'))render();return}
   const c=e.target.classList;
+  if(c&&c.contains('pnotes')){sd(e.target.dataset.k).notes=e.target.value.trim();saveS(e.target.dataset.k);return}
   if(c&&c.contains('qck')){const d=sd(e.target.dataset.k),q=d.qs.find(x=>x.id===e.target.dataset.id);if(q){q.done=e.target.checked;saveS(e.target.dataset.k);render()}return}
   if(c&&c.contains('qans')){const d=sd(e.target.dataset.k),q=d.qs.find(x=>x.id===e.target.dataset.id);if(q){q.answer=e.target.value.trim();saveS(e.target.dataset.k)}return}
   if(c&&c.contains('tcb')){if(e.target.dataset.s!==undefined)toggleShowTask(e.target.dataset.s,e.target.dataset.t,e.target.checked);else toggleTask(e.target.dataset.l,e.target.dataset.t,e.target.checked);return}
