@@ -212,3 +212,28 @@ label.f small{color:var(--mute);font-size:12px}
 .pqs h3 small{color:var(--mute);font-weight:400;font-size:13px}
 .pans{margin-top:8px}.pans summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:36px;display:flex;align-items:center}
 .pa{margin:4px 0 8px}.pa .qans{margin-top:2px}
+
+/* ניקוי ויזואלי */
+h1{font-size:24px}
+header{align-items:center;margin-bottom:10px}
+.hbtns{display:flex;gap:6px;flex-wrap:wrap}
+.pipewrap{margin-bottom:8px}
+.pipe{gap:6px;padding-bottom:4px}
+.stage{min-width:0;display:flex;gap:6px;align-items:baseline;padding:7px 14px;border:1px solid var(--line);border-inline-start:4px solid var(--c);border-top-width:1px;border-radius:99px}
+.stage b{display:inline;font-size:16px}
+.stage span{font-size:13px}
+.tasks{padding:10px 12px}
+.more{margin-top:18px;text-align:center}
+.more summary{cursor:pointer;color:var(--mute);min-height:40px;display:inline-flex;align-items:center;padding:0 14px;list-style:none}
+.more summary::-webkit-details-marker{display:none}
+.more .foot{margin-top:6px}
+.pld{margin-top:8px}
+.pld summary{cursor:pointer;color:var(--mute);font-size:14px;min-height:40px;display:flex;align-items:center}
+.pqb .pqd[hidden]{display:none}
+.idl{border-bottom:1px solid var(--line);padding:8px 0}
+.idt{font-size:16px;margin-bottom:6px}
+.idr{display:flex;gap:8px;align-items:center}
+.idr .idp{flex:1;min-width:0;padding:6px 8px}
+.idd{display:flex;gap:4px;align-items:center;font-size:14px;white-space:nowrap}
+.idin{margin-bottom:0}
+.dn{text-decoration:line-through;color:var(--mute)}

@@ -35,6 +35,7 @@ const uid=()=>'e'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 function sd(n){if(!sdata[n])sdata[n]={u:0,log:[],tasks:[]};if(!sdata[n].qs)sdata[n].qs=[];return sdata[n]}
 function saveSLocal(){try{localStorage.setItem(LSD2,JSON.stringify(sdata))}catch{}}
 function saveS(n){sd(n).u=Date.now();saveSLocal();notify()}
+function ideasStore(){const d=sd('#ideas');if(!d.items)d.items=[];return d.items}
 const splitP=x=>String(x||'').split(/[,،]/).map(y=>y.trim()).filter(Boolean);
 function showNames(){const a=[...shows];leads.forEach(l=>Object.keys(shOf(l)).forEach(n=>{if(!a.includes(n))a.push(n)}));return a}
 function saveShows(){showsUpdated=Date.now();try{localStorage.setItem(LSS,JSON.stringify(shows));localStorage.setItem(LSP,JSON.stringify(partners));localStorage.setItem(LSU,String(showsUpdated))}catch{}notify()}
@@ -48,7 +49,7 @@ function shLine(n,o){
   const m=money(o.price);if(m)parts.push('מחיר: '+m+(o.pnote?' ('+o.pnote+')':''));
   return {n,parts};
 }
-let editing=null,pboxOpen=false;const expandedP=new Set(),jAll=new Set();
+let editing=null,pboxOpen=false;const expandedP=new Set(),jAll=new Set(),ldOpen=new Set();
 let view=['show','partner'].includes(localStorage.getItem('crm.view'))?localStorage.getItem('crm.view'):'contact';
 const expanded=new Set();
 let leads=[],filterStage=null,openId=null,dueOnly=false;
@@ -111,9 +112,9 @@ function renderTasks(){
   let h=`<div class="tkh"><b>משימות פתוחות · ${all.length}</b>${late?`<span class="chip late">${late} באיחור</span>`:''}${todayN?`<span class="chip due">${todayN} להיום</span>`:''}</div>`;
   if(!all.length){h+='<div class="tkempty">אין משימות פתוחות. אפשר להוסיף בכרטיס ליד, או לכתוב בהערות שורה שמתחילה במקף, למשל: - לשלוח וידאו</div>'}
   else{
-    const list=tasksAll?all:all.slice(0,5);
+    const list=tasksAll?all:all.slice(0,3);
     h+=list.map(({l,s,k})=>l?`<div class="tk"><input type="checkbox" class="tcb" data-l="${l.id}" data-t="${k.id}" aria-label="סימון כבוצע"><div class="tx" data-openlead="${l.id}"><div class="tt">${esc(k.text)}</div><div class="tm">${esc(l.name||'ללא שם')}${k.show?' · '+esc(k.show):''} ${dueChip(k.due,t)}</div></div></div>`:`<div class="tk"><input type="checkbox" class="tcb" data-s="${esc(s)}" data-t="${k.id}" aria-label="סימון כבוצע"><div class="tx" data-openshow="${esc(s)}"><div class="tt">${esc(k.text)}</div><div class="tm">שותף: ${esc(splitP(partners[s]).join(', ')||'ללא')} · ${esc(s)} ${dueChip(k.due,t)}</div></div></div>`).join('');
-    if(all.length>5)h+=`<button type="button" class="btn sm tkmore" id="tkMore">${tasksAll?'הצג פחות':'הצג את כל '+all.length}</button>`;
+    if(all.length>3)h+=`<button type="button" class="btn sm tkmore" id="tkMore">${tasksAll?'הצג פחות':'הצג את כל '+all.length}</button>`;
   }
   box.innerHTML=h;
 }
@@ -181,10 +182,10 @@ function partnerGroups(rows,t){
       if(!open)return;
       const J=S.log||[],showAll=jAll.has(n),Jv=showAll?J:J.slice(0,4);
       blocks+=`<div class="psh" data-sh="${esc(n)}"><h3>${esc(n)} <small>${mem.length} ${mem.length===1?'ליד':'לידים'}</small></h3>
-        <div class="pq"><input class="login pqi" data-qin="${esc(n)}" placeholder="כתוב עדכון או משימה למופע הזה" aria-label="עדכון או משימה למופע ${esc(n)}"><div class="pqb"><input type="date" class="login pqd" aria-label="תאריך ליעד (למשימה)"><button type="button" class="btn sm" data-qadd="log">📝 עדכון</button><button type="button" class="btn sm pri" data-qadd="task">☐ משימה</button></div></div>
+        <div class="pq"><input class="login pqi" data-qin="${esc(n)}" placeholder="כתוב עדכון או משימה למופע הזה" aria-label="עדכון או משימה למופע ${esc(n)}"><div class="pqb"><input type="date" class="login pqd" hidden aria-label="תאריך ליעד (למשימה)"><button type="button" class="btn sm" data-togd aria-label="תאריך ליעד">📅</button><button type="button" class="btn sm" data-qadd="log">📝 עדכון</button><button type="button" class="btn sm pri" data-qadd="task">☐ משימה</button></div></div>
         ${sTasks.length?`<div class="pjh">מה לעשות</div><div class="rtks">${sTasks.map(k=>`<label class="rtk"><input type="checkbox" class="tcb" data-s="${esc(n)}" data-t="${k.id}"><span>${esc(k.text)}</span>${dueChip(k.due,t)}<button type="button" class="lgx" data-dst="${k.id}" data-s="${esc(n)}" aria-label="מחיקת משימה">✕</button></label>`).join('')}</div>`:''}
         ${J.length?`<div class="pjh">מה קרה</div><ul class="pup">${Jv.map(e=>`<li><time>${dateOf(e.t)}</time>${esc(e.text)}<button type="button" class="lgx" data-dsj="${e.id}" data-s="${esc(n)}" aria-label="מחיקת רישום">✕</button></li>`).join('')}</ul>${J.length>4?`<button type="button" class="btn sm" data-jall="${esc(n)}">${showAll?'הצג פחות':'הצג את כל '+J.length}</button>`:''}`:''}
-        ${inner?`<div class="pjh">לידים במופע</div>${inner}`:''}</div>`;
+        ${inner?`<details class="pld" data-sh="${esc(n)}"${ldOpen.has(n)?' open':''}><summary>לידים במופע (${mem.length})</summary>${inner}</details>`:''}</div>`;
     });
     let qsHtml='';
     if(open&&p){
@@ -193,6 +194,9 @@ function partnerGroups(rows,t){
         <div class="pq"><input class="login qsin" data-qin="${esc(K)}" placeholder="שאלה לשאול בשיחה הבאה" aria-label="שאלה חדשה"><div class="pqb"><button type="button" class="btn sm pri" data-qsadd="${esc(K)}">+ הוסף שאלה</button></div></div>
         ${oq.length?`<div class="rtks">${oq.map(q=>`<label class="rtk"><input type="checkbox" class="qck" data-k="${esc(K)}" data-id="${q.id}"><span>${esc(q.text)}</span><button type="button" class="lgx" data-dqs="${q.id}" data-k="${esc(K)}" aria-label="מחיקת שאלה">✕</button></label>`).join('')}</div>`:'<div class="sub">אין שאלות פתוחות</div>'}
         ${dq.length?`<details class="pans"><summary>נשאלו ונענו (${dq.length})</summary>${dq.map(q=>`<div class="pa"><label class="rtk"><input type="checkbox" class="qck" data-k="${esc(K)}" data-id="${q.id}" checked><span>${esc(q.text)}</span><button type="button" class="lgx" data-dqs="${q.id}" data-k="${esc(K)}" aria-label="מחיקת שאלה">✕</button></label><input class="login qans" data-k="${esc(K)}" data-id="${q.id}" value="${esc(q.answer||'')}" placeholder="התשובה של ${esc(p)}"></div>`).join('')}</details>`:''}
+        <div class="pjh">רעיונות לשיחה${ideasStore().filter(i=>i.partner===p&&!i.done).length?' ('+ideasStore().filter(i=>i.partner===p&&!i.done).length+')':''}</div>
+        <div class="pq"><input class="login idin" data-qin="${esc(p)}" placeholder="רעיון לדבר עליו עם ${esc(p)}" aria-label="רעיון חדש"><div class="pqb"><button type="button" class="btn sm" data-ideaadd="${esc(p)}">+ הוסף רעיון</button></div></div>
+        ${ideasStore().filter(i=>i.partner===p).map(i=>`<label class="rtk"><input type="checkbox" class="idc" data-id="${i.id}"${i.done?' checked':''}><span class="${i.done?'dn':''}">${esc(i.text)}</span><button type="button" class="lgx" data-didea="${i.id}" aria-label="מחיקת רעיון">✕</button></label>`).join('')}
         <div class="pjh">הערות על ${esc(p)}</div><textarea class="login pnotes" rows="3" data-k="${esc(K)}" placeholder="הערות חופשיות על השותף, נשמר אוטומטית" aria-label="הערות על ${esc(p)}">${esc(sd(K).notes||'')}</textarea></div>`;
     }
     const nm=esc(p||'ללא שותף'),ns=byP.get(p).length;
@@ -205,8 +209,9 @@ function partnerGroups(rows,t){
   });
   return out||'<div class="empty">אין לידים להצגה.</div>';
 }
+function renderIdeasBadge(){const b=$('#ideasBtn');if(!b)return;const n=ideasStore().filter(i=>!i.done).length;b.textContent='💡 רעיונות'+(n?' · '+n:'')}
 function render(){
-  const t=today();
+  const t=today();renderIdeasBadge();
   $('#pipe').innerHTML=STAGES.map(s=>{
     const n=leads.filter(l=>l.stage===s.k).length;
     return `<button class="stage" style="--c:${s.c}" data-s="${s.k}" aria-pressed="${filterStage===s.k}"><b>${n}</b><span>${esc(s.n)}</span></button>`;
@@ -259,9 +264,9 @@ function render(){
     if(none.length)out+=`<h2 class="sec"><span>ללא מופע</span><i>${none.length}</i></h2>`+none.map(l=>rowHtml(l,null)).join('');
     $('#list').innerHTML=out;
   }else if(view==='partner'){
-    const keepQ={};document.querySelectorAll('.pqi,.qsin').forEach(i=>{if(i.value)keepQ[i.dataset.qin]=i.value});
+    const keepQ={};document.querySelectorAll('.pqi,.qsin,.idin').forEach(i=>{if(i.value)keepQ[i.dataset.qin]=i.value});
     $('#list').innerHTML=partnerHtml(rows,t);
-    document.querySelectorAll('.pqi,.qsin').forEach(i=>{if(keepQ[i.dataset.qin])i.value=keepQ[i.dataset.qin]});
+    document.querySelectorAll('.pqi,.qsin,.idin').forEach(i=>{if(keepQ[i.dataset.qin])i.value=keepQ[i.dataset.qin]});
   }else{
     $('#list').innerHTML=rows.map(l=>expanded.has(l.id)?rowHtml(l,undefined):crowHtml(l)).join('');
   }
@@ -365,6 +370,16 @@ function readForm(l){
   return l;
 }
 
+function ideasPanel(){
+  const I=ideasStore(),open=I.filter(i=>!i.done),dn=I.filter(i=>i.done);
+  const P=[...new Set(Object.values(partners).flatMap(splitP))];
+  const row=i=>{const opts=[...new Set([...P,...(i.partner?[i.partner]:[])])];return `<div class="idl"><div class="idt">${esc(i.text)}</div><div class="idr"><select class="login idp" data-id="${i.id}" aria-label="שותף לשיחה על הרעיון"><option value="">ללא שותף</option>${opts.map(p=>`<option${p===i.partner?' selected':''}>${esc(p)}</option>`).join('')}</select><label class="idd"><input type="checkbox" class="idc" data-id="${i.id}"${i.done?' checked':''}> נדון</label><button type="button" class="lgx" data-didea="${i.id}" aria-label="מחיקת רעיון">✕</button></div></div>`};
+  panel('💡 רעיונות',`<div class="pq"><input id="ideaIn" class="login" placeholder="רעיון חדש, ו-Enter להוספה" aria-label="רעיון חדש"><button type="button" class="btn pri" id="ideaAdd">+ הוסף רעיון</button></div>
+  ${open.length?open.map(row).join(''):'<div class="sub">עוד אין רעיונות. כתוב את הראשון.</div>'}
+  ${dn.length?`<details class="pans"><summary>נדונו (${dn.length})</summary>${dn.map(row).join('')}</details>`:''}
+  <div class="sub" style="margin-top:8px">בחירת שותף ליד רעיון תציג אותו גם בכרטיס של אותו שותף.</div>`,'');
+  setTimeout(()=>{const i=$('#ideaIn');if(i)i.focus({preventScroll:true})},30);
+}
 function showsPanel(){
   panel('ניהול מופעים',`<p class="sub">הרשימה שמופיעה בכל ליד. בשדה "שותף" כותבים עם מי המופע, כדי לראות בתצוגה "לפי שותף" את כל המשימות והעדכונים מול אותו שותף. הסרת מופע מכאן לא מוחקת אותו מלידים שכבר סומנו עליו.</p>
   <div id="shList">${showNames().map(n=>{const i=shows.indexOf(n);return `<div class="shm"><span class="shn">${esc(n)}</span><input class="login pin" data-pshow="${esc(n)}" value="${esc(partners[n]||'')}" placeholder="שותף (אפשר כמה, עם פסיק)" aria-label="שותף למופע ${esc(n)}">${i>=0?`<button class="btn sm danger" data-rmshow="${i}">הסר</button>`:''}</div>`}).join('')||'<div class="sub">אין מופעים</div>'}</div>
@@ -468,6 +483,13 @@ document.addEventListener('click',e=>{
   if(t.dataset.qsadd){const K=t.dataset.qsadd,inp=[...document.querySelectorAll('.qsin')].find(x=>x.dataset.qin===K),v=inp.value.trim();if(!v){inp.focus();return}
     sd(K).qs.unshift({id:uid(),text:v,done:false,answer:''});inp.value='';saveS(K);render();
     setTimeout(()=>{const i=[...document.querySelectorAll('.qsin')].find(x=>x.dataset.qin===K);if(i)i.focus({preventScroll:true})},0);return}
+  if(t.id==='ideasBtn'){ideasPanel();return}
+  if(t.id==='ideaAdd'){const v=$('#ideaIn').value.trim();if(!v){$('#ideaIn').focus();return}ideasStore().unshift({id:uid(),text:v,partner:'',done:false,created:Date.now()});saveS('#ideas');ideasPanel();renderIdeasBadge();return}
+  if(t.dataset.ideaadd){const p=t.dataset.ideaadd,inp=[...document.querySelectorAll('.idin')].find(x=>x.dataset.qin===p),v=inp.value.trim();if(!v){inp.focus();return}
+    ideasStore().unshift({id:uid(),text:v,partner:p,done:false,created:Date.now()});inp.value='';saveS('#ideas');render();renderIdeasBadge();
+    setTimeout(()=>{const i=[...document.querySelectorAll('.idin')].find(x=>x.dataset.qin===p);if(i)i.focus({preventScroll:true})},0);return}
+  if(t.dataset.didea){const d=sd('#ideas');d.items=d.items.filter(i=>i.id!==t.dataset.didea);saveS('#ideas');if($('#ideaIn'))ideasPanel();else render();renderIdeasBadge();return}
+  if(t.dataset.togd!==undefined){const d=t.closest('.pqb').querySelector('.pqd');d.hidden=!d.hidden;if(!d.hidden)d.focus();return}
   if(t.dataset.dqs){const d=sd(t.dataset.k);d.qs=d.qs.filter(q=>q.id!==t.dataset.dqs);saveS(t.dataset.k);render();return}
   if(t.dataset.dsj){const d=sd(t.dataset.s);d.log=d.log.filter(e=>e.id!==t.dataset.dsj);saveS(t.dataset.s);render();return}
   if(t.dataset.dst){const d=sd(t.dataset.s);d.tasks=d.tasks.filter(k=>k.id!==t.dataset.dst);saveS(t.dataset.s);render();return}
@@ -510,6 +532,8 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{
   if(e.target.dataset&&e.target.dataset.pshow!==undefined){const n=e.target.dataset.pshow,v=e.target.value.trim();if(v)partners[n]=v;else delete partners[n];saveShows();if(!e.target.closest('#pbox'))render();return}
   const c=e.target.classList;
+  if(c&&c.contains('idc')){const it=ideasStore().find(x=>x.id===e.target.dataset.id);if(it){it.done=e.target.checked;saveS('#ideas');if($('#ideaIn'))ideasPanel();else render();renderIdeasBadge()}return}
+  if(c&&c.contains('idp')){const it=ideasStore().find(x=>x.id===e.target.dataset.id);if(it){it.partner=e.target.value;saveS('#ideas')}return}
   if(c&&c.contains('pnotes')){sd(e.target.dataset.k).notes=e.target.value.trim();saveS(e.target.dataset.k);return}
   if(c&&c.contains('qck')){const d=sd(e.target.dataset.k),q=d.qs.find(x=>x.id===e.target.dataset.id);if(q){q.done=e.target.checked;saveS(e.target.dataset.k);render()}return}
   if(c&&c.contains('qans')){const d=sd(e.target.dataset.k),q=d.qs.find(x=>x.id===e.target.dataset.id);if(q){q.answer=e.target.value.trim();saveS(e.target.dataset.k)}return}
@@ -520,10 +544,13 @@ document.addEventListener('change',e=>{
   const id=e.target.dataset?.stage;
   if(id){const l=leads.find(x=>x.id===id);if(!l)return;l.stage=e.target.value;addLog(l,'שלב שונה ל: '+stageOf(l.stage).n);persist(l)}
 });
-document.addEventListener('toggle',e=>{if(e.target.id==='pbox'){pboxOpen=e.target.open;if(!e.target.open)render()}},true);
+document.addEventListener('toggle',e=>{if(e.target.id==='pbox'){pboxOpen=e.target.open;if(!e.target.open)render()}
+  if(e.target.classList&&e.target.classList.contains('pld')){if(e.target.open)ldOpen.add(e.target.dataset.sh);else ldOpen.delete(e.target.dataset.sh)}},true);
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape')closeOv();
   if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('pqi')){e.preventDefault();const b=e.target.closest('.pq').querySelector('[data-qadd=log]');if(b)b.click()}
+  if(e.key==='Enter'&&e.target.id==='ideaIn'){e.preventDefault();$('#ideaAdd').click()}
+  if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('idin')){e.preventDefault();const b=e.target.closest('.pq').querySelector('[data-ideaadd]');if(b)b.click()}
   if(e.key==='Enter'&&e.target.classList&&e.target.classList.contains('qsin')){e.preventDefault();const b=e.target.closest('.pq').querySelector('[data-qsadd]');if(b)b.click()}
   if(e.key==='Enter'&&e.target.id==='qaText'&&!$('#qaLog')){e.preventDefault();$('#qaTask').click()}
 });
