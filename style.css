@@ -342,3 +342,9 @@ body.v-dir #pipe,body.v-dir .pipewrap,body.v-dir #today,body.v-dir #tasks,body.v
 .dtbl td{padding:9px 4px}
 .dtbl td.src{font-size:11.5px;overflow-wrap:normal}
 .seg button{font-size:12.5px}
+
+.dnm{border:0;background:none;padding:6px 0;margin:0;font:inherit;font-weight:600;color:var(--accent);text-align:start;cursor:pointer;width:100%}
+.dtbl tr.irr .dnm{color:var(--mute);font-weight:400}
+.dlnk{display:flex;gap:8px;margin-top:10px}
+.dlnk .btn{text-decoration:none}
+.dlnk .btn{color:var(--ink)}

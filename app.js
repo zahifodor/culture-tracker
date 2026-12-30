@@ -240,7 +240,29 @@ function importDir(text){
   if(n){saveDir();notify()}
   return n;
 }
+const nrm=x=>String(x||'').replace(/["'׳״\-–.,()]/g,' ').replace(/\s+/g,' ').trim();
+const dg=x=>String(x||'').replace(/\D/g,'').replace(/^972/,'0');
+function leadMatch(r){
+  const rn=nrm(r.name),rt=rn.split(' ').filter(Boolean),re=(r.email||'').toLowerCase(),rp=dg(r.phone);
+  return leads.find(l=>{
+    if(re&&(l.email||'').toLowerCase()===re)return true;
+    if(rp.length>=7&&dg(l.phone)===rp)return true;
+    const ln=nrm(l.name),lt=ln.split(' ').filter(Boolean);if(!ln||!rn)return false;
+    if(ln===rn)return rt.length>=2||nrm((l.city||'')+' '+(l.org||'')).includes(nrm(r.city));
+    const [a,b]=lt.length<=rt.length?[lt,rt]:[rt,lt];
+    return a.length>=2&&a.every(w=>b.includes(w));
+  });
+}
+function autoKnown(){
+  let ch=false;
+  dir.forEach(r=>{const l=leadMatch(r);if(!l)return;
+    if(!r.known&&!r.noauto){r.known=true;r.u=Date.now();ch=true}
+    if(!r.phone&&l.phone){r.phone=l.phone;r.u=Date.now();ch=true}
+    if(!r.email&&l.email){r.email=l.email;r.u=Date.now();ch=true}});
+  if(ch){saveDir();notify()}
+}
 function renderDir(){
+  autoKnown();
   const q=($('#q').value||'').trim();
   if(!dir.length){$('#list').innerHTML='<div class="empty"><b>עדיין אין רשימת רכזי תרבות</b>ייבא קובץ CSV או הדבק טבלה (עמודות: שם הרשות, מנהל/ת תרבות, דוא"ל, מקור, מכיר אישית, לא רלוונטי).<div style="margin-top:12px"><button class="btn pri" type="button" data-dirimp>ייבוא רשימה</button></div></div>';return}
   const {k,d}=dirSort,chk=k==='known'||k==='irr',key={name:'name',city:'city',src:'src',known:'known',irr:'irr'}[k]||'city';
@@ -249,7 +271,7 @@ function renderDir(){
   const cols=[['name','רכז'],['city','ישוב'],['src','מקור'],['known','מכיר אישית'],['irr','לא רלוונטי']];
   const kn=dir.filter(r=>r.known).length,ir=dir.filter(r=>r.irr).length;
   $('#list').innerHTML=`<div class="dsum"><span>${dir.length} רכזים · ${kn} מכיר אישית · ${ir} לא רלוונטי</span><label class="dhide"><input type="checkbox" id="dirHide"${hideIrr?' checked':''}> הסתר לא רלוונטיים</label><button class="btn sm" type="button" data-dirimp>ייבוא</button></div>
-  <table class="dtbl"><thead><tr>${cols.map(([c,n])=>`<th class="dc-${c}"><button type="button" data-dsort="${c}" aria-label="מיון לפי ${n}">${n}<span class="ar">${dirSort.k===c?(d>0?'▲':'▼'):''}</span></button></th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr${r.irr?' class="irr"':''}><td>${esc(r.name)}</td><td>${esc(r.city)}</td><td class="src">${esc(r.src)}</td><td class="ck"><input type="checkbox" class="dck" data-did="${esc(r.id)}" data-f="known"${r.known?' checked':''} aria-label="מכיר אישית: ${esc(r.name)}"></td><td class="ck"><input type="checkbox" class="dck" data-did="${esc(r.id)}" data-f="irr"${r.irr?' checked':''} aria-label="לא רלוונטי: ${esc(r.name)}"></td></tr>`).join('')}</tbody></table>${rows.length?'':'<div class="empty">אין תוצאות.</div>'}`;
+  <table class="dtbl"><thead><tr>${cols.map(([c,n])=>`<th class="dc-${c}"><button type="button" data-dsort="${c}" aria-label="מיון לפי ${n}">${n}<span class="ar">${dirSort.k===c?(d>0?'▲':'▼'):''}</span></button></th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr${r.irr?' class="irr"':''}><td><button type="button" class="dnm" data-dopen="${esc(r.id)}">${esc(r.name)}</button></td><td>${esc(r.city)}</td><td class="src">${esc(r.src)}</td><td class="ck"><input type="checkbox" class="dck" data-did="${esc(r.id)}" data-f="known"${r.known?' checked':''} aria-label="מכיר אישית: ${esc(r.name)}"></td><td class="ck"><input type="checkbox" class="dck" data-did="${esc(r.id)}" data-f="irr"${r.irr?' checked':''} aria-label="לא רלוונטי: ${esc(r.name)}"></td></tr>`).join('')}</tbody></table>${rows.length?'':'<div class="empty">אין תוצאות.</div>'}`;
 }
 function render(){
   document.body.classList.toggle('v-dir',view==='dir');
@@ -546,6 +568,13 @@ document.addEventListener('click',e=>{
   if(t.closest('.rtk'))return;
   {const cr=t.closest('.crow');if(cr){expanded.add(cr.dataset.ex);render();return}
    if(view==='contact'&&t.closest('.row .nm')){const r=t.closest('.row');expanded.delete(r.dataset.id);render();return}}
+  {const o=t.closest('[data-dopen]');if(o){const r=dir.find(x=>x.id===o.dataset.dopen);if(!r)return;const l=leadMatch(r);
+    panel(esc(r.name),`<p class="sub">${esc(r.city)}${r.src?' · '+esc(r.src):''}${l?' · קיים במעקב הלידים':''}</p>
+      <label class="f">מייל<input id="dEmail" type="email" dir="ltr" value="${esc(r.email||'')}" autocomplete="off"></label>
+      <label class="f">טלפון<input id="dPhone" type="tel" dir="ltr" value="${esc(r.phone||'')}" autocomplete="off"></label>
+      <div class="dlnk"><a class="btn" id="dMail" href="${r.email?'mailto:'+esc(r.email):'#'}"${r.email?'':' hidden'}>✉ שלח מייל</a><a class="btn" id="dTel" href="${r.phone?'tel:'+esc(dg(r.phone)):'#'}"${r.phone?'':' hidden'}>📞 חיוג</a></div>`,
+      `<button class="btn pri" id="dSave" data-did="${esc(r.id)}">שמירה</button>`);return}}
+  if(t.id==='dSave'){const r=dir.find(x=>x.id===t.dataset.did);if(r){r.email=$('#dEmail').value.trim();r.phone=$('#dPhone').value.trim();r.u=Date.now();saveDir();notify()}closeOv();render();return}
   if(t.closest('[data-dirimp]')){panel('ייבוא רכזי תרבות','<p class="sub">בחר קובץ CSV, או הדבק טבלה. רשומות שכבר קיימות לא יוחלפו.</p><input type="file" id="dirFile" accept=".csv,.tsv,.txt,text/csv,text/plain"><textarea id="dirTa" rows="6" dir="auto" placeholder="או הדבק כאן"></textarea>','<button class="btn pri" id="dirGo">ייבא</button>');return}
   if(t.id==='dirGo'){const f=$('#dirFile').files[0],run=tx=>{const n=importDir(tx);closeOv();render();toast(n?`יובאו ${n} רכזים`:'לא נמצאו רשומות חדשות',null)};if(f)f.text().then(run);else run($('#dirTa').value);return}
   {const ds=t.closest('[data-dsort]');if(ds){const c=ds.dataset.dsort;dirSort=dirSort.k===c?{k:c,d:-dirSort.d}:{k:c,d:1};try{localStorage.setItem('crm.dirsort',JSON.stringify(dirSort))}catch{}render();return}}
@@ -614,7 +643,7 @@ function softRender(){const a=document.activeElement;if(a&&a.matches&&a.matches(
 document.addEventListener('change',e=>{
   const t=e.target;
   if(t.id==='dirHide'){hideIrr=t.checked;try{localStorage.setItem('crm.dirhide',hideIrr?'1':'0')}catch{}render();return}
-  if(t.classList&&t.classList.contains('dck')){const r=dir.find(x=>x.id===t.dataset.did);if(r){r[t.dataset.f]=t.checked;r.u=Date.now();saveDir();notify();render()}}
+  if(t.classList&&t.classList.contains('dck')){const r=dir.find(x=>x.id===t.dataset.did);if(r){r[t.dataset.f]=t.checked;if(t.dataset.f==='known')r.noauto=!t.checked;r.u=Date.now();saveDir();notify();render()}}
 });
 document.addEventListener('focusout',()=>{if(deferR){deferR=false;setTimeout(render,80)}});
 window.App={
