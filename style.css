@@ -320,3 +320,25 @@ header{align-items:center;margin-bottom:10px}
 .sec .secb{padding-left:30px}
 .pcard .pch{border-bottom:1px solid #eef1f3;padding-bottom:10px;margin-bottom:4px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pcard .pch{border-color:#222e38}}
+
+/* רכזי תרבות: טבלה */
+body.v-dir #pipe,body.v-dir .pipewrap,body.v-dir #today,body.v-dir #tasks,body.v-dir #add{display:none}
+.seg button{font-size:14px;padding:0 4px}
+.dsum{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0 8px;font-size:13.5px;color:var(--mute)}
+.dsum .dhide{margin-inline-start:auto;display:flex;gap:6px;align-items:center}
+.dtbl{width:100%;border-collapse:collapse;table-layout:fixed;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:14.5px}
+.dtbl th{background:var(--bg);padding:0;border-bottom:1px solid var(--line)}
+.dtbl th button{width:100%;min-height:44px;border:0;background:none;font-weight:700;font-size:13px;line-height:1.2;padding:4px 6px;text-align:start;cursor:pointer;color:var(--ink)}
+.dtbl th .ar{font-size:10px;margin-inline-start:3px;color:var(--accent)}
+.dtbl td{padding:9px 6px;border-top:1px solid #eef1f3;overflow-wrap:anywhere;vertical-align:middle}
+.dtbl tbody tr:first-child td{border-top:0}
+.dtbl .dc-name{width:30%}.dtbl .dc-city{width:25%}.dtbl .dc-src{width:17%}.dtbl .dc-known,.dtbl .dc-irr{width:14%}
+.dtbl td.src{color:var(--mute);font-size:12.5px}
+.dtbl td.ck{text-align:center}
+.dtbl .dck{width:20px;height:20px;accent-color:var(--accent)}
+.dtbl tr.irr td{color:var(--mute)}
+.dtbl tr.irr td:not(.ck){text-decoration:line-through;text-decoration-color:#c9d1d8}
+.dtbl .dc-name{width:27%}.dtbl .dc-city{width:22%}.dtbl .dc-src{width:23%}.dtbl .dc-known,.dtbl .dc-irr{width:14%}
+.dtbl td{padding:9px 4px}
+.dtbl td.src{font-size:11.5px;overflow-wrap:normal}
+.seg button{font-size:12.5px}

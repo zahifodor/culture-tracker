@@ -71,11 +71,15 @@ function shLine(n,o){
   return {n,parts};
 }
 let editing=null,pboxOpen=false;const expandedP=new Set(),jAll=new Set(),ldOpen=new Set();
-let view=['show','partner'].includes(localStorage.getItem('crm.view'))?localStorage.getItem('crm.view'):'contact';
+let view=['show','partner','dir'].includes(localStorage.getItem('crm.view'))?localStorage.getItem('crm.view'):'contact';
 const expanded=new Set();
 let leads=[],filterStage=null,openId=null,dueOnly=false;
 let deleted={};try{deleted=JSON.parse(localStorage.getItem(LSD))||{}}catch{}
 let showsUpdated=+localStorage.getItem(LSU)||0;
+let dir=[];try{dir=JSON.parse(localStorage.getItem('crm.dir'))||[]}catch{}
+let dirSort={k:'city',d:1};try{dirSort=JSON.parse(localStorage.getItem('crm.dirsort'))||dirSort}catch{}
+let hideIrr=localStorage.getItem('crm.dirhide')==='1';
+const saveDir=()=>{try{localStorage.setItem('crm.dir',JSON.stringify(dir))}catch{}};
 const listeners=[];const notify=()=>listeners.forEach(f=>{try{f()}catch{}});
 
 function loadLocal(){try{return JSON.parse(localStorage.getItem(LS)||'[]')}catch{return[]}}
@@ -221,7 +225,35 @@ function partnerGroups(rows,t){
   return out||'<div class="empty">אין לידים להצגה.</div>';
 }
 function renderIdeasBadge(){const b=$('#ideasBtn');if(!b)return;const n=ideaLines().filter(x=>!isDoneLine(x.text)&&cleanLine(x.text)).length;b.textContent='💡 רעיונות'+(n?' · '+n:'')}
+function parseCsv(t){const rows=[];let r=[],c='',q=false;t=t.replace(/^\uFEFF/,'');for(let i=0;i<t.length;i++){const ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"')q=true;else if(ch===','||ch==='\t'){r.push(c);c=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;r.push(c);c='';if(r.some(x=>x.trim()))rows.push(r);r=[]}else c+=ch}r.push(c);if(r.some(x=>x.trim()))rows.push(r);return rows}
+function importDir(text){
+  const rows=parseCsv(text);if(rows.length<2)return 0;
+  const h=rows[0].map(x=>x.trim()),ix=n=>h.findIndex(x=>x.includes(n));
+  const iC=ix('רשות')>=0?ix('רשות'):ix('ישוב'),iN=ix('מנהל')>=0?ix('מנהל'):ix('רכז'),iE=ix('דוא'),iS=ix('מקור'),iK=ix('מכיר'),iI=ix('רלוונטי');
+  if(iC<0||iN<0)return 0;
+  let n=0;const now=Date.now(),mark=v=>!!String(v||'').trim();
+  rows.slice(1).forEach(r=>{
+    const city=(r[iC]||'').trim(),name=(r[iN]||'').trim();if(!city&&!name)return;
+    const id='d:'+city+'|'+name;if(dir.some(x=>x.id===id))return;
+    dir.push({id,city,name,email:iE>=0?(r[iE]||'').trim():'',src:iS>=0?(r[iS]||'').trim():'',known:iK>=0&&mark(r[iK]),irr:iI>=0&&mark(r[iI]),u:now});n++;
+  });
+  if(n){saveDir();notify()}
+  return n;
+}
+function renderDir(){
+  const q=($('#q').value||'').trim();
+  if(!dir.length){$('#list').innerHTML='<div class="empty"><b>עדיין אין רשימת רכזי תרבות</b>ייבא קובץ CSV או הדבק טבלה (עמודות: שם הרשות, מנהל/ת תרבות, דוא"ל, מקור, מכיר אישית, לא רלוונטי).<div style="margin-top:12px"><button class="btn pri" type="button" data-dirimp>ייבוא רשימה</button></div></div>';return}
+  const {k,d}=dirSort,chk=k==='known'||k==='irr',key={name:'name',city:'city',src:'src',known:'known',irr:'irr'}[k]||'city';
+  const rows=dir.filter(r=>!(hideIrr&&r.irr)&&(!q||(r.name+' '+r.city+' '+r.src).includes(q)));
+  rows.sort((a,b)=>chk?(((b[key]?1:0)-(a[key]?1:0))*d||a.city.localeCompare(b.city,'he')):(String(a[key]||'').localeCompare(String(b[key]||''),'he',{numeric:true})*d||a.name.localeCompare(b.name,'he')));
+  const cols=[['name','רכז'],['city','ישוב'],['src','מקור'],['known','מכיר אישית'],['irr','לא רלוונטי']];
+  const kn=dir.filter(r=>r.known).length,ir=dir.filter(r=>r.irr).length;
+  $('#list').innerHTML=`<div class="dsum"><span>${dir.length} רכזים · ${kn} מכיר אישית · ${ir} לא רלוונטי</span><label class="dhide"><input type="checkbox" id="dirHide"${hideIrr?' checked':''}> הסתר לא רלוונטיים</label><button class="btn sm" type="button" data-dirimp>ייבוא</button></div>
+  <table class="dtbl"><thead><tr>${cols.map(([c,n])=>`<th class="dc-${c}"><button type="button" data-dsort="${c}" aria-label="מיון לפי ${n}">${n}<span class="ar">${dirSort.k===c?(d>0?'▲':'▼'):''}</span></button></th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr${r.irr?' class="irr"':''}><td>${esc(r.name)}</td><td>${esc(r.city)}</td><td class="src">${esc(r.src)}</td><td class="ck"><input type="checkbox" class="dck" data-did="${esc(r.id)}" data-f="known"${r.known?' checked':''} aria-label="מכיר אישית: ${esc(r.name)}"></td><td class="ck"><input type="checkbox" class="dck" data-did="${esc(r.id)}" data-f="irr"${r.irr?' checked':''} aria-label="לא רלוונטי: ${esc(r.name)}"></td></tr>`).join('')}</tbody></table>${rows.length?'':'<div class="empty">אין תוצאות.</div>'}`;
+}
 function render(){
+  document.body.classList.toggle('v-dir',view==='dir');
+  if(view==='dir'){renderIdeasBadge();renderDir();return}
   const t=today();renderIdeasBadge();
   $('#pipe').innerHTML=STAGES.map(s=>{
     const n=leads.filter(l=>l.stage===s.k).length;
@@ -514,6 +546,9 @@ document.addEventListener('click',e=>{
   if(t.closest('.rtk'))return;
   {const cr=t.closest('.crow');if(cr){expanded.add(cr.dataset.ex);render();return}
    if(view==='contact'&&t.closest('.row .nm')){const r=t.closest('.row');expanded.delete(r.dataset.id);render();return}}
+  if(t.closest('[data-dirimp]')){panel('ייבוא רכזי תרבות','<p class="sub">בחר קובץ CSV, או הדבק טבלה. רשומות שכבר קיימות לא יוחלפו.</p><input type="file" id="dirFile" accept=".csv,.tsv,.txt,text/csv,text/plain"><textarea id="dirTa" rows="6" dir="auto" placeholder="או הדבק כאן"></textarea>','<button class="btn pri" id="dirGo">ייבא</button>');return}
+  if(t.id==='dirGo'){const f=$('#dirFile').files[0],run=tx=>{const n=importDir(tx);closeOv();render();toast(n?`יובאו ${n} רכזים`:'לא נמצאו רשומות חדשות',null)};if(f)f.text().then(run);else run($('#dirTa').value);return}
+  {const ds=t.closest('[data-dsort]');if(ds){const c=ds.dataset.dsort;dirSort=dirSort.k===c?{k:c,d:-dirSort.d}:{k:c,d:1};try{localStorage.setItem('crm.dirsort',JSON.stringify(dirSort))}catch{}render();return}}
   if(t.closest('#seg button')){view=t.closest('#seg button').dataset.v;try{localStorage.setItem('crm.view',view)}catch{}render();return}
   if(t.closest('#status')||t.id==='syncBtn'){App.syncPanel();return}
   if(t.id==='addShowP'){addShowName($('#newShowP').value);showsPanel();return}
@@ -576,10 +611,15 @@ function autosizeAll(){document.querySelectorAll('textarea.pnotes').forEach(auto
 new MutationObserver(()=>requestAnimationFrame(autosizeAll)).observe(document.getElementById('list'),{childList:true,subtree:true});
 window.addEventListener('resize',autosizeAll);
 function softRender(){const a=document.activeElement;if(a&&a.matches&&a.matches('#list textarea,#list input:not([type=checkbox]):not([type=date])')){deferR=true;return}render()}
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='dirHide'){hideIrr=t.checked;try{localStorage.setItem('crm.dirhide',hideIrr?'1':'0')}catch{}render();return}
+  if(t.classList&&t.classList.contains('dck')){const r=dir.find(x=>x.id===t.dataset.did);if(r){r[t.dataset.f]=t.checked;r.u=Date.now();saveDir();notify();render()}}
+});
 document.addEventListener('focusout',()=>{if(deferR){deferR=false;setTimeout(render,80)}});
 window.App={
-  getData:()=>({leads:JSON.parse(JSON.stringify(leads)),deleted:Object.assign({},deleted),shows:shows.slice(),partners:Object.assign({},partners),sdata:JSON.parse(JSON.stringify(sdata)),showsUpdated}),
-  replaceData:d=>{if(d.sdata){sdata=d.sdata;saveSLocal();migrateQs();migrateIdeas()}leads=d.leads;deleted=d.deleted;if(d.showsUpdated>showsUpdated){shows=d.shows;partners=d.partners||partners;showsUpdated=d.showsUpdated;try{localStorage.setItem(LSS,JSON.stringify(shows));localStorage.setItem(LSP,JSON.stringify(partners));localStorage.setItem(LSU,String(showsUpdated))}catch{}}saveLocal();softRender()},
+  getData:()=>({leads:JSON.parse(JSON.stringify(leads)),deleted:Object.assign({},deleted),shows:shows.slice(),partners:Object.assign({},partners),sdata:JSON.parse(JSON.stringify(sdata)),dir:JSON.parse(JSON.stringify(dir)),showsUpdated}),
+  replaceData:d=>{if(d.dir){dir=d.dir;saveDir()}if(d.sdata){sdata=d.sdata;saveSLocal();migrateQs();migrateIdeas()}leads=d.leads;deleted=d.deleted;if(d.showsUpdated>showsUpdated){shows=d.shows;partners=d.partners||partners;showsUpdated=d.showsUpdated;try{localStorage.setItem(LSS,JSON.stringify(shows));localStorage.setItem(LSP,JSON.stringify(partners));localStorage.setItem(LSU,String(showsUpdated))}catch{}}saveLocal();softRender()},
   onChange:f=>listeners.push(f),
   toast:m=>toast(m,null),
   canSync:()=>true,

@@ -94,7 +94,8 @@ const DriveSync = (() => {
     const rNewer = (remote.showsUpdated || 0) > (local.showsUpdated || 0);
     const sdata = {}, sa = local.sdata || {}, sb = remote.sdata || {};
     new Set([...Object.keys(sa), ...Object.keys(sb)]).forEach(k => { const a = sa[k], b = sb[k]; sdata[k] = !a ? b : !b ? a : ((b.u || 0) > (a.u || 0) ? b : a); });
-    return { leads, deleted, sdata, shows: rNewer ? remote.shows : local.shows, partners: rNewer ? (remote.partners || local.partners || {}) : (local.partners || remote.partners || {}), showsUpdated: Math.max(remote.showsUpdated || 0, local.showsUpdated || 0) };
+    const dm = new Map(); [...(remote.dir || []), ...(local.dir || [])].forEach(r => { const c = dm.get(r.id); if (!c || (r.u || 0) >= (c.u || 0)) dm.set(r.id, r); });
+    return { leads, deleted, sdata, dir: [...dm.values()], shows: rNewer ? remote.shows : local.shows, partners: rNewer ? (remote.partners || local.partners || {}) : (local.partners || remote.partners || {}), showsUpdated: Math.max(remote.showsUpdated || 0, local.showsUpdated || 0) };
   }
   // חידוש שקט של ההרשאה (בלי לחיצה), כדי שהסנכרון ימשיך לבד גם אחרי שעה
   function trySilent() {
@@ -125,7 +126,7 @@ const DriveSync = (() => {
         } catch (e) { if (e.message === 'auth') throw e; }
       }
       App.replaceData(merged);
-      const body = JSON.stringify({ app: 'culture-tracker', version: 1, saved: Date.now(), leads: merged.leads, deleted: merged.deleted, shows: merged.shows, partners: merged.partners, sdata: merged.sdata, showsUpdated: merged.showsUpdated });
+      const body = JSON.stringify({ app: 'culture-tracker', version: 1, saved: Date.now(), leads: merged.leads, deleted: merged.deleted, shows: merged.shows, partners: merged.partners, sdata: merged.sdata, dir: merged.dir, showsUpdated: merged.showsUpdated });
       if (dirty || !ids.length) { dirty = false; await upload(ids[0] || null, body); }
       for (const extra of ids.slice(1)) {
         try { await api(`/drive/v3/files/${extra}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) }); } catch {}
