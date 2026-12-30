@@ -59,7 +59,7 @@ const DriveSync = (() => {
   // חידוש חיבור אוטומטי בנגיעה הראשונה (גוגל דורש פעולה של המשתמש)
   let lastAuto = 0;
   document.addEventListener('pointerup', () => {
-    if (!enabled() || hasToken() || !tokenClient || !navigator.onLine) return;
+    if (!enabled() || (hasToken() && Date.now() < tokenExp - 600000) || !tokenClient || !navigator.onLine) return;
     if (document.getElementById('ov').classList.contains('on')) return;
     if (Date.now() - lastAuto < 60000) return;
     lastAuto = Date.now();
@@ -114,7 +114,7 @@ const DriveSync = (() => {
   }
   async function sync() {
     if (busy) { again = true; return; }
-    if (!hasToken() || Date.now() > tokenExp - 300000) { busy = true; refreshBadge(); await trySilent(); busy = false; if (!hasToken()) { refreshBadge(); return; } }
+    if (!hasToken()) { refreshBadge(); return; }
     busy = true; again = false; lastErr = ''; refreshBadge();
     try {
       const ids = await listFiles();
