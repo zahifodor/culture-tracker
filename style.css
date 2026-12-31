@@ -349,3 +349,8 @@ body.v-dir #pipe,body.v-dir .pipewrap,body.v-dir #today,body.v-dir #tasks,body.v
 .dlnk .btn{text-decoration:none}
 .dlnk .btn{color:var(--ink)}
 .dn{margin:2px 0 8px;font-size:12.5px;color:var(--mute);line-height:1.4}
+.cxl{max-height:52vh;overflow:auto;margin:8px 0}
+.cxr{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid #eef1f3;cursor:pointer}
+.cxr:first-child{border-top:0}
+.cxr input{width:20px;height:20px;margin-top:2px;accent-color:var(--accent);flex:none}
+.cxr small{color:var(--mute)}

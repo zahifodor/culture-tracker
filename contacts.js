@@ -111,5 +111,5 @@ const Contacts = (() => {
     if (ref) ref.onclick = run;
     if (off) off.onclick = () => { clearAll(); renderSettings(box); };
   }
-  return { renderSettings, ready };
+  return { renderSettings, ready, all: () => list, hasToken, connect, refresh, lastError: () => lastErr };
 })();
