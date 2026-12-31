@@ -348,3 +348,4 @@ body.v-dir #pipe,body.v-dir .pipewrap,body.v-dir #today,body.v-dir #tasks,body.v
 .dlnk{display:flex;gap:8px;margin-top:10px}
 .dlnk .btn{text-decoration:none}
 .dlnk .btn{color:var(--ink)}
+.dn{margin:2px 0 8px;font-size:12.5px;color:var(--mute);line-height:1.4}
